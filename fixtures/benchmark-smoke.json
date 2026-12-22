@@ -1,0 +1,10 @@
+{
+  "suite_id": "benchmark-smoke",
+  "version": "1.0.0",
+  "description": "Small deterministic fixture for local acceptance and UI previews.",
+  "tasks": [
+    { "id": "reasoning-01", "prompt": "If a train leaves at 10:00 and travels 60 km/h for 90 minutes, how far does it travel?", "expected": "90 km" },
+    { "id": "instruction-01", "prompt": "Return exactly three benefits of unit testing as a JSON array.", "expected": ["regressions", "feedback", "refactoring"] },
+    { "id": "coding-01", "prompt": "Write a function that returns the sum of two numbers.", "expected": "function" }
+  ]
+}

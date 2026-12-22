@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LLM Arena</title>
+  <link rel="stylesheet" href="./arena.css">
+</head>
+<body>
+  <main class="shell" data-arena-root>
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="LLM Arena home"><span class="mark">✦</span> LLM Arena</a>
+      <div class="topbar-meta"><span class="live-dot" aria-hidden="true"></span><span>Live leaderboard</span></div>
+    </header>
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">MODEL EVALUATION / TEXT CHAT</p>
+        <h1 id="page-title">Compare intelligence<br><em>in the open.</em></h1>
+        <p class="lede">Independent benchmark scores and anonymous head-to-head votes, refreshed as models improve.</p>
+      </div>
+      <div class="hero-stat"><strong data-stat="models">—</strong><span>models tracked</span></div>
+    </section>
+    <nav class="tabs" aria-label="Leaderboard views" role="tablist">
+      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="panel-quality" id="tab-quality" data-board="quality">Quality</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-arena" id="tab-arena" data-board="arena">Arena Elo</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="panel-efficiency" id="tab-efficiency" data-board="efficiency">Efficiency</button>
+    </nav>
+    <section class="board-panel" id="panel-quality" role="tabpanel" aria-labelledby="tab-quality" data-panel="quality">
+      <div class="panel-head"><div><p class="eyebrow">CURRENT SNAPSHOT</p><h2>Quality leaderboard</h2></div><span class="updated" data-updated>Loading…</span></div>
+      <div class="viz-grid"><div class="chart-card scatter-card"><div class="card-title"><span>Score distribution</span><span class="legend"><i class="dot quality-dot"></i>Quality <i class="dot arena-dot"></i>Arena</span></div><div class="scatter" data-scatter aria-label="Score distribution chart"></div></div><div class="chart-card radar-card"><div class="card-title">Capability profile</div><div class="radar" data-radar aria-label="Capability profile chart"><div class="radar-shape"></div><span class="radar-label l1">Reasoning</span><span class="radar-label l2">Coding</span><span class="radar-label l3">Knowledge</span><span class="radar-label l4">Instruction</span></div></div></div>
+      <div class="table-wrap"><table><caption class="sr-only">Model quality leaderboard</caption><thead><tr><th scope="col">#</th><th scope="col">Model</th><th scope="col">Quality score</th><th scope="col">95% interval</th><th scope="col">Evaluations</th></tr></thead><tbody data-leaderboard><tr><td colspan="5" class="empty">Loading leaderboard…</td></tr></tbody></table></div>
+    </section>
+    <section class="board-panel" id="panel-arena" role="tabpanel" aria-labelledby="tab-arena" data-panel="arena" hidden>
+      <div class="panel-head"><div><p class="eyebrow">COMMUNITY VOTES</p><h2>Arena Elo</h2></div><span class="updated" data-updated>Loading…</span></div>
+      <div class="vote-card" data-vote-card><div class="vote-intro"><span class="vote-kicker">BLIND PAIRWISE</span><h3>Which answer is better?</h3><p>Read both answers, then choose the one you would ship. Model identities stay hidden until you vote.</p></div><div class="battle" data-battle><article class="answer"><span class="answer-label">Answer A</span><div class="answer-body" data-answer="a">Waiting for a matchup…</div><button class="vote-button" data-vote="a" type="button">Vote for A <span aria-hidden="true">↗</span></button></article><div class="versus" aria-hidden="true">VS</div><article class="answer"><span class="answer-label">Answer B</span><div class="answer-body" data-answer="b">Waiting for a matchup…</div><button class="vote-button" data-vote="b" type="button">Vote for B <span aria-hidden="true">↗</span></button></article></div><p class="vote-status" role="status" aria-live="polite" data-vote-status></p></div>
+      <div class="table-wrap"><table><caption class="sr-only">Arena Elo leaderboard</caption><thead><tr><th scope="col">#</th><th scope="col">Model</th><th scope="col">Elo</th><th scope="col">Votes</th><th scope="col">Win rate</th></tr></thead><tbody data-leaderboard><tr><td colspan="5" class="empty">Loading leaderboard…</td></tr></tbody></table></div>
+    </section>
+    <section class="board-panel" id="panel-efficiency" role="tabpanel" aria-labelledby="tab-efficiency" data-panel="efficiency" hidden>
+      <div class="panel-head"><div><p class="eyebrow">COST / LATENCY</p><h2>Efficiency leaderboard</h2></div><span class="updated" data-updated>Loading…</span></div>
+      <div class="efficiency-callout"><strong>Useful answers, efficiently delivered.</strong><span>Composite score balances quality, tokens, and response time.</span></div>
+      <div class="table-wrap"><table><caption class="sr-only">Model efficiency leaderboard</caption><thead><tr><th scope="col">#</th><th scope="col">Model</th><th scope="col">Efficiency</th><th scope="col">Tokens / answer</th><th scope="col">p95 latency</th></tr></thead><tbody data-leaderboard><tr><td colspan="5" class="empty">Loading leaderboard…</td></tr></tbody></table></div>
+    </section>
+    <footer><span>Scores are versioned by suite and grader.</span><span>LLM Arena <span data-suite-version>—</span></span></footer>
+  </main>
+  <script type="module" src="./arena.js"></script>
+</body>
+</html>
