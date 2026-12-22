@@ -241,7 +241,10 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
           }
           if (!id && req.method === 'POST') {
             if (!serviceRunner) return json(res, 503, { error: 'runner_unavailable' });
-            const spec = { ...body, metadata: { ...(body.metadata || {}), tenantId } };
+            const provider = body.providerId ? await providerRegistry.runtime(tenantId, body.providerId) : undefined;
+            const spec = { ...body, ...(provider ? { provider } : {}), metadata: { ...(body.metadata || {}), tenantId } };
+            delete spec.apiKey;
+            delete spec.secretRef;
             const run = await serviceRunner.start({ ...spec, idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey });
             return json(res, 202, { ...run, tenantId });
           }

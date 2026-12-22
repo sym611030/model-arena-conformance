@@ -190,6 +190,13 @@ export class ProviderRegistry {
     return config ? sanitizeProviderConfig(config) : undefined;
   }
 
+  async runtime(tenantId, id) {
+    const config = this.providers.get(`${requiredTenant(tenantId)}:${requiredId(id)}`);
+    if (!config) throw new ProviderError('Provider not found', { code: 'PROVIDER_NOT_FOUND', status: 404 });
+    const apiKey = await resolveSecret(config, this.secretResolver);
+    return { ...config, ...(apiKey ? { apiKey } : {}) };
+  }
+
   list(tenantId) {
     const tenant = requiredTenant(tenantId);
     return [...this.providers.values()].filter(item => item.tenantId === tenant).map(sanitizeProviderConfig);
