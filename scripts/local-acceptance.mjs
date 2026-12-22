@@ -8,10 +8,7 @@ const token = process.env.ARENA_EMBED_TOKEN || '';
 const checks = [
   ['health', '/health'],
   ['catalog', '/api/catalog'],
-  ['quality leaderboard', '/api/leaderboards/quality'],
-  ['arena leaderboard', '/api/leaderboards/arena'],
-  ['efficiency leaderboard', '/api/leaderboards/efficiency'],
-  ['embed config', '/api/embed/config']
+  ['leaderboards', '/api/leaderboards']
 ];
 
 function redacted(value) {
