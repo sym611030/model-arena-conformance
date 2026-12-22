@@ -1,0 +1,76 @@
+import crypto from 'node:crypto';
+import { createProvider } from './provider.mjs';
+import { loadBenchmarkManifest } from './manifests.mjs';
+
+export class BenchmarkRunner {
+  constructor({ store, providerFactory = createProvider, grader, clock = () => new Date() } = {}) {
+    if (!store) throw new TypeError('store is required');
+    this.store = store;
+    this.providerFactory = providerFactory;
+    this.grader = grader;
+    this.clock = clock;
+    this.active = new Map();
+  }
+
+  async start(spec) {
+    const manifest = await loadBenchmarkManifest(spec.manifest || spec.suite || spec.manifestSource);
+    const model = spec.model || spec.modelId;
+    if (!model) throw new Error('model is required');
+    const idempotencyKey = spec.idempotencyKey;
+    if (idempotencyKey && this.store.findRunByIdempotency) {
+      const existing = await this.store.findRunByIdempotency(idempotencyKey);
+      if (existing) return existing;
+    }
+    const runId = spec.id || crypto.randomUUID();
+    const run = { id: runId, status: 'pending', model, suite: manifest.id, suiteVersion: manifest.version, manifestHash: manifest.hash, seed: spec.seed, createdAt: this.clock().toISOString(), idempotencyKey, results: [] };
+    await this.callStore('createRun', run);
+    const controller = new AbortController();
+    this.active.set(runId, controller);
+    this.execute(run, manifest, spec, controller).catch(async error => {
+      run.status = controller.signal.aborted ? 'cancelled' : 'failed';
+      run.error = { code: error.code || 'RUN_FAILED', message: error.message };
+      run.finishedAt = this.clock().toISOString();
+      await this.callStore('updateRun', run);
+    }).finally(() => this.active.delete(runId));
+    return run;
+  }
+
+  async execute(run, manifest, spec, controller) {
+    run.status = 'running'; await this.callStore('updateRun', run);
+    const provider = await this.providerFactory(spec.provider || spec.providerConfig || { baseUrl: spec.baseUrl, apiKey: spec.apiKey, model: spec.model }, { fetchImpl: spec.fetchImpl });
+    for (const task of manifest.tasks) {
+      if (controller.signal.aborted) break;
+      const startedAt = this.clock();
+      let result;
+      try {
+        const completion = await provider.complete({ messages: task.messages, model: spec.model || spec.modelId, temperature: task.temperature ?? spec.temperature, max_tokens: task.max_tokens ?? spec.max_tokens, seed: spec.seed, signal: controller.signal });
+        result = { taskId: task.id, status: completion.usage ? 'completed' : 'completed_missing_usage', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id };
+        if (this.grader) result.grade = await this.grader({ task, completion, run });
+      } catch (error) {
+        result = { taskId: task.id, status: error?.code === 'TIMEOUT' ? 'failed_timeout' : 'failed', error: { code: error.code || 'PROVIDER_ERROR', message: error.message }, latencyMs: this.clock() - startedAt };
+      }
+      run.results.push(result);
+      await this.callStore('saveResult', run.id, result);
+      await this.callStore('updateRun', run);
+    }
+    if (controller.signal.aborted) run.status = 'cancelled';
+    else if (run.results.some(r => r.status.startsWith('failed'))) run.status = 'completed_with_errors';
+    else run.status = 'completed';
+    run.finishedAt = this.clock().toISOString();
+    await this.callStore('updateRun', run);
+  }
+
+  async cancel(id) {
+    const controller = this.active.get(id);
+    const run = await this.get(id);
+    if (!run) return null;
+    if (controller) controller.abort();
+    if (run.status === 'pending' || run.status === 'running') { run.status = 'cancelled'; run.finishedAt = this.clock().toISOString(); await this.callStore('updateRun', run); }
+    return run;
+  }
+
+  async get(id) { return this.store.getRun ? this.store.getRun(id) : this.store.runs?.get(id); }
+  async callStore(method, ...args) { if (typeof this.store[method] === 'function') return this.store[method](...args); return undefined; }
+}
+
+export function createRunner(options) { return new BenchmarkRunner(options); }
