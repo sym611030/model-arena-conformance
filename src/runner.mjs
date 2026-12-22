@@ -44,7 +44,7 @@ export class BenchmarkRunner {
       let result;
       try {
         const completion = await provider.complete({ messages: task.messages, model: spec.model || spec.modelId, temperature: task.temperature ?? spec.temperature, max_tokens: task.max_tokens ?? spec.max_tokens, seed: spec.seed, signal: controller.signal });
-        result = { taskId: task.id, status: 'completed', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } };
+        result = completion.usage ? { taskId: task.id, status: 'completed', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } } : { taskId: task.id, status: 'failed', output: completion.content, usage: null, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) }, error: { code: 'MISSING_USAGE', message: 'Provider response did not include usage' } };
         if (this.grader) result.grade = await this.grader({ task, completion, run });
       } catch (error) {
         result = { taskId: task.id, status: 'failed', error: { code: error.code || 'PROVIDER_ERROR', message: error.message }, latencyMs: this.clock() - startedAt, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } };

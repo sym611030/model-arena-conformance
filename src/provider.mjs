@@ -38,10 +38,9 @@ export class OpenAICompatibleProvider {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.timeoutMs);
       try {
-        const abort = new AbortController();
-        const onAbort = () => abort.abort();
-        if (signal) { if (signal.aborted) abort.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
-        const response = await this.fetch(`${this.baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: abort.signal });
+        const onAbort = () => controller.abort();
+        if (signal) { if (signal.aborted) controller.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+        const response = await this.fetch(`${this.baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
         if (signal) signal.removeEventListener('abort', onAbort);
         const text = await response.text();
         let data;
