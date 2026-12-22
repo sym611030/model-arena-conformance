@@ -77,7 +77,7 @@ function parseDataset(text) {
 }
 
 function taskFromRow(row, index, adapter) {
-  const id = row.id ?? row.task_id ?? row.question_id ?? `${adapter || 'task'}-${index + 1}`;
+  const id = String(row.id ?? row.task_id ?? row.question_id ?? `${adapter || 'task'}-${index + 1}`);
   if (Array.isArray(row.messages)) return { ...row, id, messages: row.messages };
   const prompt = row.prompt ?? row.question ?? row.instruction ?? row.problem ?? row.query ?? row.input;
   if (typeof prompt !== 'string') throw new TypeError(`dataset row ${index} requires prompt, question, instruction, problem or query`);

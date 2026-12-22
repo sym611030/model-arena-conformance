@@ -151,6 +151,20 @@ function asConstraints(task) {
   if (task.constraint && typeof task.constraint === 'object') constraints.push(task.constraint);
   if (task.kwargs && typeof task.kwargs === 'object') {
     const kwargs = task.kwargs;
+    if (Array.isArray(kwargs)) {
+      const ids = Array.isArray(task.instruction_id_list) ? task.instruction_id_list : [];
+      for (let index = 0; index < kwargs.length; index += 1) {
+        const item = kwargs[index] || {};
+        const instruction = String(ids[index] || '').toLowerCase();
+        if (instruction.includes('no_comma')) constraints.push({ type: 'no_comma' });
+        if (item.num_words !== undefined) {
+          const relation = String(item.relation || '').toLowerCase();
+          constraints.push({ type: relation.includes('at most') ? 'max_words' : 'min_words', value: item.num_words });
+        }
+        if (item.num_highlights !== undefined) constraints.push({ type: 'min_highlights', value: item.num_highlights });
+      }
+      return constraints;
+    }
     if (kwargs.num_words !== undefined) {
       const relation = String(kwargs.relation || '').toLowerCase();
       constraints.push({ type: relation.includes('at most') || relation === 'max' ? 'max_words' : relation.includes('exact') ? 'exact_words' : 'min_words', value: kwargs.num_words });
@@ -181,6 +195,8 @@ function checkConstraint(answer, constraint) {
   if (type === 'valid_json' || type === 'json') { try { JSON.parse(text); return true; } catch { return false; } }
   if (type === 'min_chars' || type === 'minimum_length') return text.length >= Number(value);
   if (type === 'max_chars' || type === 'maximum_length') return text.length <= Number(value);
+  if (type === 'no_comma') return !text.includes(',');
+  if (type === 'min_highlights') return (text.match(/\*[^*]+\*/g) || []).length >= Number(value);
   return true;
 }
 
