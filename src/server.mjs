@@ -188,7 +188,8 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
 export function startServer(options = {}) { const server = createServer(options); const port = options.port || Number(process.env.PORT) || 3000; return new Promise(resolve => server.listen(port, () => resolve({ server, port }))); }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const filePath = process.env.ARENA_STORE_PATH || process.env.ARENA_STORE_FILE || './arena-store.json';
+  const defaultStorePath = String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true' ? './arena-store.json' : './arena-store.sqlite';
+  const filePath = process.env.ARENA_STORE_PATH || process.env.ARENA_STORE_FILE || defaultStorePath;
   openStore({ filePath }).then(store => startServer({ store })).then(({ port }) => console.log(`LLM Arena listening on ${port}`));
 }
 

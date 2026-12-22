@@ -28,22 +28,22 @@ export class ArenaStore {
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       await mkdir(dirname(this.filePath), { recursive: true });
-      await this.#flush();
+      await this._flush();
     }
     this.loaded = true;
     return this;
   }
 
-  async #flush() {
+  async _flush() {
     await mkdir(dirname(this.filePath), { recursive: true });
     const temp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     await writeFile(temp, JSON.stringify(this.state, null, 2), 'utf8');
     await rename(temp, this.filePath);
   }
 
-  async save() { await this.#flush(); return this; }
+  async save() { await this._flush(); return this; }
 
-  #insert(collection, value, validator) {
+  _insert(collection, value, validator) {
     validator(value);
     const list = this.state[collection];
     const index = list.findIndex((item) => item.id === value.id);
@@ -53,8 +53,8 @@ export class ArenaStore {
 
   async saveModelSnapshot(input) {
     const value = createModelSnapshot(input);
-    const out = this.#insert('modelSnapshots', value, validateModelSnapshot);
-    await this.#flush();
+    const out = this._insert('modelSnapshots', value, validateModelSnapshot);
+    await this._flush();
     return out;
   }
   async createModelSnapshot(input) { return this.saveModelSnapshot(input); }
@@ -82,8 +82,8 @@ export class ArenaStore {
 
   async saveRun(input) {
     const value = input?.schemaVersion ? input : createRun(input);
-    const out = this.#insert('runs', value, validateRun);
-    await this.#flush();
+    const out = this._insert('runs', value, validateRun);
+    await this._flush();
     return out;
   }
   async createRun(input) { return this.saveRun(input); }
@@ -97,15 +97,15 @@ export class ArenaStore {
     if (!old) throw new Error(`run not found: ${id}`);
     const value = { ...old, ...clone(patch), id };
     validateRun(value);
-    const out = this.#insert('runs', value, validateRun);
-    await this.#flush();
+    const out = this._insert('runs', value, validateRun);
+    await this._flush();
     return out;
   }
 
   async saveTask(input) {
     const value = input?.schemaVersion ? input : createTaskRecord(input);
-    const out = this.#insert('tasks', value, validateTaskRecord);
-    await this.#flush();
+    const out = this._insert('tasks', value, validateTaskRecord);
+    await this._flush();
     return out;
   }
   async createTask(input) { return this.saveTask(input); }
@@ -117,15 +117,15 @@ export class ArenaStore {
     if (!old) throw new Error(`task not found: ${id}`);
     const value = { ...old, ...clone(patch), id };
     validateTaskRecord(value);
-    const out = this.#insert('tasks', value, validateTaskRecord);
-    await this.#flush();
+    const out = this._insert('tasks', value, validateTaskRecord);
+    await this._flush();
     return out;
   }
 
   async saveResult(input) {
     const value = input?.schemaVersion ? input : createResultRecord(input);
-    const out = this.#insert('results', value, validateResultRecord);
-    await this.#flush();
+    const out = this._insert('results', value, validateResultRecord);
+    await this._flush();
     return out;
   }
   async createResult(input) { return this.saveResult(input); }
@@ -135,8 +135,8 @@ export class ArenaStore {
 
   async saveVote(input) {
     const value = input?.schemaVersion ? input : createVote(input);
-    const out = this.#insert('votes', value, validateVote);
-    await this.#flush();
+    const out = this._insert('votes', value, validateVote);
+    await this._flush();
     return out;
   }
   async createVote(input) { return this.saveVote(input); }
@@ -146,5 +146,61 @@ export class ArenaStore {
   exportState() { return clone(this.state); }
 }
 
-export async function openStore(options = {}) { return new ArenaStore(options).init(); }
+import { createRequire } from 'node:module';
+
+const nodeRequire = createRequire(import.meta.url);
+let DatabaseSync;
+try { ({ DatabaseSync } = nodeRequire('node:sqlite')); } catch { DatabaseSync = undefined; }
+
+/** SQLite persistence using a schema-versioned state row. The JSON payload keeps
+ * the ArenaStore collection API stable while each write is committed atomically. */
+export class SqliteArenaStore extends ArenaStore {
+  constructor(options = {}) {
+    const filePath = typeof options === 'string' ? options : (options.filePath ?? options.path ?? './arena-store.sqlite');
+    super({ filePath });
+    this.db = null;
+  }
+
+  async init() {
+    if (this.loaded) return this;
+    if (!DatabaseSync) throw new Error('SQLite is unavailable in this Node.js runtime');
+    await mkdir(dirname(this.filePath), { recursive: true });
+    this.db = new DatabaseSync(this.filePath);
+    this.db.exec('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK (id = 1), schema_version INTEGER NOT NULL, payload TEXT NOT NULL)');
+    const row = this.db.prepare('SELECT schema_version, payload FROM state WHERE id = 1').get();
+    if (row) {
+      const parsed = JSON.parse(row.payload);
+      this.state = { ...clone(EMPTY), ...parsed, schemaVersion: Number(row.schema_version) };
+    } else {
+      this.state = clone(EMPTY);
+      await this._flush();
+    }
+    this.loaded = true;
+    return this;
+  }
+
+  async _flush() {
+    if (!this.db) throw new Error('SQLite store is not initialized');
+    const payload = JSON.stringify(this.state);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare(`INSERT INTO state (id, schema_version, payload) VALUES (1, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET schema_version = excluded.schema_version, payload = excluded.payload`).run(this.state.schemaVersion, payload);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      try { this.db.exec('ROLLBACK'); } catch {}
+      throw error;
+    }
+  }
+}
+
+export function sqliteAvailable() { return Boolean(DatabaseSync); }
+
+const asOptions = (options) => typeof options === 'string' ? { filePath: options } : (options || {});
+export async function openStore(options = {}) {
+  const opts = asOptions(options);
+  const forceJson = opts.backend === 'json' || opts.json === true || String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true';
+  const Store = !forceJson && DatabaseSync ? SqliteArenaStore : ArenaStore;
+  return new Store(opts).init();
+}
 export default ArenaStore;
