@@ -92,7 +92,11 @@ async function loadBattle(root, env) {
     const battle = await fetchArena('/api/arena/matchup', {}, env);
     a.textContent = battle.answer_a || battle.a?.text || 'No answer available.';
     b.textContent = battle.answer_b || battle.b?.text || 'No answer available.';
-    root.dataset.matchupId = battle.matchup_id || battle.id || '';
+    const matchupId = battle.matchup_id || battle.id || '';
+    root.dataset.matchupId = matchupId;
+    const voteCard = root.querySelector('[data-vote-card]');
+    if (voteCard?.dataset) voteCard.dataset.matchupId = matchupId;
+    else voteCard?.setAttribute?.('data-matchup-id', matchupId);
   } catch { a.textContent = 'No matchup available.'; b.textContent = 'No matchup available.'; }
 }
 
@@ -107,7 +111,7 @@ export function mountArena(root = document.querySelector('[data-arena-root]'), e
   };
   const listeners = tabs.map(tab => { const fn = () => select(tab.dataset.board); tab.addEventListener('click', fn); return [tab, fn]; });
   const voteButtons = [...root.querySelectorAll('[data-vote]')];
-  const voteFns = voteButtons.map(button => { const fn = async () => { const card = button.closest('[data-vote-card]'); const status = card.querySelector('[data-vote-status]'); const id = card.dataset.matchupId; voteButtons.forEach(item => { item.disabled = true; }); try { await fetchArena('/api/votes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matchup_id: id, winner: String(button.dataset.vote || '').toUpperCase() }) }, env); status.textContent = 'Vote recorded. Thank you.'; await loadBattle(card, env); } catch { status.textContent = 'Could not record vote. Please try again.'; } finally { voteButtons.forEach(item => { item.disabled = false; }); } }; button.addEventListener('click', fn); return [button, fn]; });
+  const voteFns = voteButtons.map(button => { const fn = async () => { const card = button.closest('[data-vote-card]'); const status = card.querySelector('[data-vote-status]'); const id = card.dataset.matchupId || card.closest('[data-panel]')?.dataset.matchupId; voteButtons.forEach(item => { item.disabled = true; }); try { await fetchArena('/api/votes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matchup_id: id, winner: String(button.dataset.vote || '').toUpperCase() }) }, env); status.textContent = 'Vote recorded. Thank you.'; await loadBattle(card, env); } catch { status.textContent = 'Could not record vote. Please try again.'; } finally { voteButtons.forEach(item => { item.disabled = false; }); } }; button.addEventListener('click', fn); return [button, fn]; });
   select('quality');
   return { select, destroy() { listeners.forEach(([node, fn]) => node.removeEventListener('click', fn)); voteFns.forEach(([node, fn]) => node.removeEventListener('click', fn)); } };
 }
