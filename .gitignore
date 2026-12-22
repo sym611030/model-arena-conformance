@@ -3,3 +3,4 @@
 *.sqlite-wal
 arena-store.json
 *.tmp
+datasets/
