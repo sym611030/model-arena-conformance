@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createProvider } from './provider.mjs';
 import { loadBenchmarkManifest } from './manifests.mjs';
+import { createBenchmarkGrader, isSupportedBenchmarkSuite } from './grader-registry.mjs';
 
 export class BenchmarkRunner {
   constructor({ store, providerFactory = createProvider, grader, clock = () => new Date() } = {}) {
@@ -39,6 +40,10 @@ export class BenchmarkRunner {
   async execute(run, manifest, spec, controller) {
     run.status = 'running'; run.startedAt = this.clock().toISOString(); await this.callStore('updateRun', run);
     const provider = await this.providerFactory(spec.provider || spec.providerConfig || { baseUrl: spec.baseUrl, apiKey: spec.apiKey, model: spec.model }, { fetchImpl: spec.fetchImpl });
+    // An explicitly injected grader remains authoritative for existing callers.
+    // Built-in graders fill the gap for known objective suites when none was
+    // supplied, while unknown suites continue to run without grading.
+    const grader = this.grader || (isSupportedBenchmarkSuite(manifest.id) ? createBenchmarkGrader(manifest.id, spec.graderOptions || {}) : null);
     for (const task of manifest.tasks) {
       if (controller.signal.aborted) break;
       const startedAt = this.clock();
@@ -46,7 +51,7 @@ export class BenchmarkRunner {
       try {
         const completion = await provider.complete({ messages: task.messages, model: spec.model || spec.modelId, temperature: task.temperature ?? spec.temperature, max_tokens: task.max_tokens ?? spec.max_tokens, seed: spec.seed, signal: controller.signal });
         result = completion.usage ? { taskId: task.id, status: 'completed', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } } : { taskId: task.id, status: 'failed', output: completion.content, usage: null, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) }, error: { code: 'MISSING_USAGE', message: 'Provider response did not include usage' } };
-        if (this.grader) result.grade = await this.grader({ task, completion, run });
+        if (grader) result.grade = await grader({ task, completion, run });
       } catch (error) {
         result = { taskId: task.id, status: 'failed', error: { code: error.code || 'PROVIDER_ERROR', message: error.message }, latencyMs: this.clock() - startedAt, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } };
       }
