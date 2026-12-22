@@ -37,3 +37,12 @@ test('runner persists versioned run with ArenaStore', async () => {
   assert.equal(run.suiteId, 'smoke'); assert.equal(store.getRun(run.id).suiteId, 'smoke');
 });
 
+test('concurrent idempotent starts return one run', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'arena-'));
+  const store = await new ArenaStore({ filePath: path.join(dir, 'store.json') }).init();
+  const runner = createRunner({ store, providerFactory: () => ({ complete: async () => ({ content: 'ok', usage: { total_tokens: 1 }, id: 'x' }) }) });
+  const spec = { manifest: { id: 'smoke', version: '1', tasks: [{ id: 't1', prompt: 'hi' }] }, model: 'm', idempotencyKey: 'same' };
+  const [a, b] = await Promise.all([runner.start(spec), runner.start(spec)]);
+  assert.equal(a.id, b.id);
+});
+

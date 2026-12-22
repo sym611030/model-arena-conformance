@@ -153,7 +153,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
         if (!requireAdmin(req)) return json(res, 401, { error: 'unauthorized' });
         const body = await readBody(req, maxBodyBytes);
         const ttl = Math.max(1, Math.min(Number(body.ttl) || 300, 3600));
-        const scope = Array.isArray(body.scope) ? body.scope : String(body.scope || 'read');
+        const scope = Array.isArray(body.scope) ? body.scope : (body.scope ? String(body.scope) : ['read', 'vote']);
         return json(res, 200, { token: token(embedSecret, { scope, origin: body.origin }, ttl), expiresIn: ttl });
       }
       if (req.method === 'POST' && url.pathname === '/api/runs') {

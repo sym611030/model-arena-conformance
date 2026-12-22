@@ -23,7 +23,8 @@ export class BenchmarkRunner {
     }
     const runId = spec.id || crypto.randomUUID();
     const run = { id: runId, status: 'pending', model, suite: manifest.id, suiteId: manifest.id, suiteVersion: manifest.version, taskSnapshot: manifest.hash || JSON.stringify(manifest.tasks), promptTemplate: spec.promptTemplate || 'benchmark-task', modelSnapshotId: spec.modelSnapshotId || model, graderVersion: spec.graderVersion || 'v1', manifestHash: manifest.hash, seed: Number.isInteger(spec.seed) ? spec.seed : 0, createdAt: this.clock().toISOString(), startedAt: undefined, completedAt: undefined, idempotencyKey, results: [] };
-    await this.callStore('createRun', run);
+    const persisted = await this.callStore('createRun', run);
+    if (persisted?.id && persisted.id !== run.id) return persisted;
     const controller = new AbortController();
     this.active.set(runId, controller);
     this.execute(run, manifest, spec, controller).catch(async error => {

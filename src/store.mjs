@@ -82,6 +82,10 @@ export class ArenaStore {
 
   async saveRun(input) {
     const value = input?.schemaVersion ? input : createRun(input);
+    if (value.idempotencyKey) {
+      const existing = this.findRunByIdempotency(value.idempotencyKey);
+      if (existing) return existing;
+    }
     const out = this._insert('runs', value, validateRun);
     await this._flush();
     return out;

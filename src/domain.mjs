@@ -75,6 +75,7 @@ export function createRun(input = {}) {
     createdAt: timestamp(input.createdAt, 'run createdAt'),
     startedAt: input.startedAt,
     completedAt: input.completedAt,
+    idempotencyKey: input.idempotencyKey,
     metadata: clone(input.metadata ?? {})
   };
   validateRun(run);

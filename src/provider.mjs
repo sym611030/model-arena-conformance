@@ -57,6 +57,9 @@ export class OpenAICompatibleProvider {
         return normalizeCompletion(data, model);
       } catch (error) {
         if (error instanceof ProviderError) { last = error; if (!error.retryable || attempt >= this.retries) throw error; }
+        else if (signal?.aborted) {
+          throw new ProviderError('Provider request cancelled', { code: 'CANCELLED', status: 499, retryable: false, cause: error });
+        }
         else {
           const timeout = error?.name === 'AbortError';
           last = new ProviderError(timeout ? 'Provider request timed out' : error?.message || 'Provider request failed', { code: timeout ? 'TIMEOUT' : 'NETWORK_ERROR', status: 504, retryable: true, cause: error });
