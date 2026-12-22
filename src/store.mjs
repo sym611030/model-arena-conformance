@@ -59,6 +59,10 @@ export class ArenaStore {
   async createModelSnapshot(input) { return this.saveModelSnapshot(input); }
   getModelSnapshot(id) { const found = this.state.modelSnapshots.find((item) => item.id === id); return found && clone(found); }
   listModelSnapshots() { return clone(this.state.modelSnapshots); }
+  catalog() { return this.listModelSnapshots(); }
+  listModels() { return this.listModelSnapshots(); }
+  getModel(id) { return this.getModelSnapshot(id); }
+  leaderboards() { return { quality: [], arena: [], efficiency: [] }; }
 
   async saveRun(input) {
     const value = input?.schemaVersion ? input : createRun(input);
@@ -119,6 +123,7 @@ export class ArenaStore {
     return out;
   }
   async createVote(input) { return this.saveVote(input); }
+  async recordVote(input) { return this.saveVote(input); }
   listVotes(filter = {}) { return clone(this.state.votes.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
 
   exportState() { return clone(this.state); }

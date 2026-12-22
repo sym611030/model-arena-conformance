@@ -22,7 +22,7 @@ export class BenchmarkRunner {
       if (existing) return existing;
     }
     const runId = spec.id || crypto.randomUUID();
-    const run = { id: runId, status: 'pending', model, suite: manifest.id, suiteVersion: manifest.version, manifestHash: manifest.hash, seed: spec.seed, createdAt: this.clock().toISOString(), idempotencyKey, results: [] };
+    const run = { id: runId, status: 'pending', model, suite: manifest.id, suiteId: manifest.id, suiteVersion: manifest.version, taskSnapshot: manifest.hash || JSON.stringify(manifest.tasks), promptTemplate: spec.promptTemplate || 'benchmark-task', modelSnapshotId: spec.modelSnapshotId || model, graderVersion: spec.graderVersion || 'v1', manifestHash: manifest.hash, seed: Number.isInteger(spec.seed) ? spec.seed : 0, createdAt: this.clock().toISOString(), startedAt: undefined, completedAt: undefined, idempotencyKey, results: [] };
     await this.callStore('createRun', run);
     const controller = new AbortController();
     this.active.set(runId, controller);
@@ -36,7 +36,7 @@ export class BenchmarkRunner {
   }
 
   async execute(run, manifest, spec, controller) {
-    run.status = 'running'; await this.callStore('updateRun', run);
+    run.status = 'running'; run.startedAt = this.clock().toISOString(); await this.callStore('updateRun', run);
     const provider = await this.providerFactory(spec.provider || spec.providerConfig || { baseUrl: spec.baseUrl, apiKey: spec.apiKey, model: spec.model }, { fetchImpl: spec.fetchImpl });
     for (const task of manifest.tasks) {
       if (controller.signal.aborted) break;
@@ -56,7 +56,7 @@ export class BenchmarkRunner {
     if (controller.signal.aborted) run.status = 'cancelled';
     else if (run.results.some(r => r.status.startsWith('failed'))) run.status = 'completed_with_errors';
     else run.status = 'completed';
-    run.finishedAt = this.clock().toISOString();
+    run.finishedAt = this.clock().toISOString(); run.completedAt = run.finishedAt;
     await this.callStore('updateRun', run);
   }
 
