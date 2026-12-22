@@ -24,7 +24,7 @@ export class OpenAICompatibleProvider {
     this.headers = headers;
   }
 
-  async complete({ messages, model = this.model, temperature, max_tokens, seed, response_format, ...extra } = {}) {
+  async complete({ messages, model = this.model, temperature, max_tokens, seed, response_format, signal, ...extra } = {}) {
     if (!Array.isArray(messages) || !messages.length) throw new ProviderError('messages must be a non-empty array', { code: 'INVALID_REQUEST', status: 400 });
     const body = { model, messages, ...extra };
     if (temperature !== undefined) body.temperature = temperature;
@@ -38,7 +38,11 @@ export class OpenAICompatibleProvider {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.timeoutMs);
       try {
-        const response = await this.fetch(`${this.baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
+        const abort = new AbortController();
+        const onAbort = () => abort.abort();
+        if (signal) { if (signal.aborted) abort.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+        const response = await this.fetch(`${this.baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal: abort.signal });
+        if (signal) signal.removeEventListener('abort', onAbort);
         const text = await response.text();
         let data;
         try { data = text ? JSON.parse(text) : {}; } catch { data = { error: { message: text } }; }
@@ -73,8 +77,13 @@ function normalizeCompletion(data, model) {
     id: data?.id || crypto.randomUUID(), model: data?.model || model,
     content, message: choice?.message || { role: 'assistant', content },
     finish_reason: choice?.finish_reason,
-    usage: data?.usage || null, raw: data
+    usage: normalizeUsage(data?.usage), raw: data
   };
+}
+
+function normalizeUsage(usage) {
+  if (!usage) return null;
+  return { promptTokens: usage.promptTokens ?? usage.prompt_tokens ?? 0, completionTokens: usage.completionTokens ?? usage.completion_tokens ?? 0, totalTokens: usage.totalTokens ?? usage.total_tokens ?? 0 };
 }
 
 export function createProvider(config, deps = {}) {

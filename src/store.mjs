@@ -75,7 +75,8 @@ export class ArenaStore {
     const ratings = updateEloRatings({}, matches);
     const arena = Object.entries(ratings).map(([model, rating]) => ({ model, rating })).sort((a, b) => b.rating - a.rating);
     const efficiencyRecords = this.state.results.filter(result => result.status === 'completed').map(result => ({ model: result.modelSnapshotId || result.metadata?.model || result.model, usage: result.usage, latencyMs: result.latencyMs, status: result.status }));
-    const efficiency = efficiencyRecords.length ? [{ model: 'all', ...aggregateEfficiency(efficiencyRecords) }] : [];
+    const byModel = new Map(); for (const record of efficiencyRecords) { const key = record.model || 'unknown'; const rows = byModel.get(key) || []; rows.push(record); byModel.set(key, rows); }
+    const efficiency = [...byModel].map(([model, records]) => ({ model, ...aggregateEfficiency(records) }));
     return { quality, arena, efficiency };
   }
 
@@ -87,6 +88,7 @@ export class ArenaStore {
   }
   async createRun(input) { return this.saveRun(input); }
   getRun(id) { const found = this.state.runs.find((item) => item.id === id); return found && clone(found); }
+  findRunByIdempotency(key) { const found = this.state.runs.find(item => item.idempotencyKey === key); return found && clone(found); }
   listRuns(filter = {}) {
     return clone(this.state.runs.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value)));
   }

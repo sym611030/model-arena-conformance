@@ -16,7 +16,7 @@ export function validateManifest(manifest) {
     if (typeof task.prompt !== 'string' && !Array.isArray(task.messages)) throw new TypeError(`task ${id} requires prompt or messages`);
     return { ...task, id, messages: task.messages || [{ role: 'user', content: task.prompt }] };
   });
-  return { ...manifest, tasks, hash: manifest.hash || manifestHash({ ...manifest, tasks }) };
+  return { ...manifest, tasks, hash: manifestHash({ ...manifest, tasks }) };
 }
 
 export function manifestHash(manifest) {

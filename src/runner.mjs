@@ -44,17 +44,18 @@ export class BenchmarkRunner {
       let result;
       try {
         const completion = await provider.complete({ messages: task.messages, model: spec.model || spec.modelId, temperature: task.temperature ?? spec.temperature, max_tokens: task.max_tokens ?? spec.max_tokens, seed: spec.seed, signal: controller.signal });
-        result = { taskId: task.id, status: completion.usage ? 'completed' : 'completed_missing_usage', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id };
+        result = { taskId: task.id, status: 'completed', output: completion.content, usage: completion.usage, latencyMs: this.clock() - startedAt, providerId: completion.id, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } };
         if (this.grader) result.grade = await this.grader({ task, completion, run });
       } catch (error) {
-        result = { taskId: task.id, status: error?.code === 'TIMEOUT' ? 'failed_timeout' : 'failed', error: { code: error.code || 'PROVIDER_ERROR', message: error.message }, latencyMs: this.clock() - startedAt };
+        result = { taskId: task.id, status: 'failed', error: { code: error.code || 'PROVIDER_ERROR', message: error.message }, latencyMs: this.clock() - startedAt, modelSnapshotId: run.modelSnapshotId, metadata: { model: modelName(spec) } };
       }
       run.results.push(result);
+      await this.callStore('saveTask', { id: crypto.randomUUID(), runId: run.id, taskId: task.id, prompt: task.prompt || task.messages?.[0]?.content || '', status: result.status, output: result.output, usage: result.usage, grade: result.grade, error: result.error, createdAt: this.clock().toISOString(), completedAt: this.clock().toISOString() });
       await this.callStore('saveResult', run.id, result);
       await this.callStore('updateRun', run);
     }
     if (controller.signal.aborted) run.status = 'cancelled';
-    else if (run.results.some(r => r.status.startsWith('failed'))) run.status = 'completed_with_errors';
+    else if (run.results.some(r => r.status === 'failed')) run.status = 'failed';
     else run.status = 'completed';
     run.finishedAt = this.clock().toISOString(); run.completedAt = run.finishedAt;
     await this.callStore('updateRun', run);
@@ -75,11 +76,13 @@ export class BenchmarkRunner {
     if (method === 'updateRun' && this.store[method].length >= 2) return this.store[method](args[0].id, args[0]);
     if (method === 'saveResult' && args.length >= 2) {
       const result = args[1];
-      return this.store[method]({ id: crypto.randomUUID(), runId: args[0], taskId: result.taskId, status: result.status.startsWith('failed') ? 'failed' : 'completed', answer: result.output, usage: result.usage, latencyMs: result.latencyMs, grade: result.grade, error: result.error, createdAt: this.clock().toISOString(), completedAt: this.clock().toISOString() });
+      return this.store[method]({ id: crypto.randomUUID(), runId: args[0], taskId: result.taskId, modelSnapshotId: result.modelSnapshotId, status: result.status, answer: result.output, usage: result.usage, latencyMs: result.latencyMs, grade: result.grade, error: result.error, metadata: result.metadata, createdAt: this.clock().toISOString(), completedAt: this.clock().toISOString() });
     }
     return this.store[method](...args);
   }
 }
+
+function modelName(spec) { return spec.model || spec.modelId || spec.provider?.model || 'unknown'; }
 
 export function createRunner(options) { return new BenchmarkRunner(options); }
 
