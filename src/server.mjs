@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRunner } from './runner.mjs';
 import { openStore } from './store.mjs';
+import { verifyJwt, tenantIdFromClaims, rolesFromClaims } from './tenant-auth.mjs';
+import { calculateAgreement, exportFeedback } from './feedback.mjs';
 
 const json = (res, status, body, headers = {}) => { const data = JSON.stringify(body); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(data), ...headers }); res.end(data); };
 const readBody = (req, maxBytes = 5 * 1024 * 1024) => new Promise((resolve, reject) => {
@@ -43,10 +45,57 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const embedSecret = config.embedSecret || process.env.ARENA_EMBED_SECRET || crypto.randomBytes(32).toString('hex');
   const serviceRunner = runner || (store ? createRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
   const activeMatchups = new Map();
+  // Administrative records are kept behind a small adapter so deployments can
+  // inject a durable store without changing the HTTP contract.
+  const adminState = { feedbackPreferences: [], feedbackReviews: [], publications: [] };
   let storeReady;
   const ensureStore = async () => { if (!store?.init) return; storeReady ||= store.init(); await storeReady; };
   const maxBodyBytes = Number(config.maxBodyBytes || process.env.ARENA_MAX_BODY_BYTES || 5 * 1024 * 1024);
-  const requireAdmin = req => { const auth = req.headers.authorization || ''; if (!adminToken || !auth.startsWith('Bearer ')) return false; const actual = Buffer.from(auth.slice(7)); const expected = Buffer.from(adminToken); return actual.length === expected.length && crypto.timingSafeEqual(actual, expected); };
+  const adminContext = req => {
+    const auth = req.headers.authorization || '';
+    if (!auth.startsWith('Bearer ')) return null;
+    const supplied = auth.slice(7);
+    if (adminToken) {
+      const actual = Buffer.from(supplied); const expected = Buffer.from(adminToken);
+      if (actual.length === expected.length && crypto.timingSafeEqual(actual, expected)) {
+        return { tenantId: req.headers['x-tenant-id'] || req.headers['x-tenant'] || null, role: 'admin' };
+      }
+    }
+    const payload = verify(supplied, embedSecret);
+    if (payload && (payload.role === 'admin' || payload.admin === true || scopes(payload).includes('admin'))) {
+      return { ...payload, tenantId: payload.tenantId || payload.tenant_id || req.headers['x-tenant-id'] || req.headers['x-tenant'] || null, role: 'admin' };
+    }
+    const jwtSecret = config.adminJwtSecret || process.env.ARENA_ADMIN_JWT_SECRET;
+    if (jwtSecret) {
+      try {
+        const claims = verifyJwt(supplied, { secret: jwtSecret });
+        const roles = rolesFromClaims(claims);
+        if (roles.includes('*') || roles.includes('admin') || roles.includes('tenant_admin')) return { ...claims, tenantId: tenantIdFromClaims(claims) || req.headers['x-tenant-id'] || req.headers['x-tenant'] || null, role: 'admin' };
+      } catch {}
+    }
+    return null;
+  };
+  const requireAdmin = req => Boolean(adminContext(req));
+  const requestTenant = (req, body = {}) => {
+    const context = adminContext(req);
+    return String(body.tenantId || body.tenant_id || req.headers['x-tenant-id'] || req.headers['x-tenant'] || context?.tenantId || 'default');
+  };
+  const tenantMatches = (value, tenantId) => !value || String(value.tenantId || value.tenant_id || value.metadata?.tenantId || value.metadata?.tenant_id || 'default') === tenantId;
+  const listCollection = async (name, fallback = []) => {
+    if (typeof store?.[name] === 'function') return (await store[name]()) || [];
+    const state = store?.exportState?.();
+    const persisted = state?.[name] || (name === 'feedbackReviews' ? state?.feedbackSamples : []) || [];
+    const local = adminState[name] || [];
+    if (!persisted.length) return local.length ? local : fallback;
+    return [...persisted, ...local.filter(item => !persisted.some(existing => existing.id === item.id))];
+  };
+  const saveAdminRecord = async (collection, value, methods = []) => {
+    for (const method of methods) if (typeof store?.[method] === 'function') return store[method](value);
+    const list = adminState[collection] || (adminState[collection] = []);
+    const index = list.findIndex(item => item.id === value.id);
+    if (index >= 0) list[index] = structuredClone(value); else list.push(structuredClone(value));
+    return structuredClone(value);
+  };
   const authPayload = req => {
     const auth = req.headers.authorization || '';
     if (!auth.startsWith('Bearer ')) return null;
@@ -66,7 +115,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const canRead = req => requireAdmin(req) || hasEmbedScope(req, 'read');
   const canVote = req => requireAdmin(req) || hasEmbedScope(req, 'vote') || hasEmbedScope(req, 'write');
   const publicDir = path.resolve(config.publicDir || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public'));
-  const assets = new Map([['/','index.html'], ['/index.html','index.html'], ['/arena.js','arena.js'], ['/arena.css','arena.css']]);
+  const assets = new Map([['/','index.html'], ['/index.html','index.html'], ['/arena.js','arena.js'], ['/arena.css','arena.css'], ['/admin','admin.html'], ['/admin.html','admin.html'], ['/admin.js','admin.js'], ['/admin.css','admin.css']]);
   const serveAsset = async (pathname, res) => {
     const relative = assets.get(pathname);
     if (!relative) return false;
@@ -139,6 +188,89 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
       if (req.method === 'GET' && await serveAsset(url.pathname, res)) return;
       if (req.method === 'GET' && url.pathname === '/api/catalog') {
         const catalog = await (store?.catalog?.() ?? store?.listModels?.() ?? []); return json(res, 200, { models: catalog });
+      }
+      // Tenant-scoped administration API. Every route uses the configured
+      // admin token (or a signed admin claim) and never returns provider keys.
+      if (url.pathname.startsWith('/api/admin/')) {
+        const admin = adminContext(req);
+        if (!admin) return json(res, 401, { error: 'unauthorized' });
+        if (!['GET', 'POST', 'OPTIONS'].includes(req.method)) return json(res, 405, { error: 'method_not_allowed' });
+        const body = req.method === 'POST' ? await readBody(req, maxBodyBytes) : {};
+        const tenantId = requestTenant(req, body);
+        if (admin.tenantId && admin.tenantId !== tenantId) return json(res, 403, { error: 'tenant_forbidden' });
+
+        if (req.method === 'GET' && url.pathname === '/api/admin/providers') {
+          const configured = Array.isArray(config.providers) ? config.providers : [];
+          const providers = configured.map(item => ({ id: item.id || item.provider || item.name, name: item.name || item.id || item.provider, baseUrl: item.baseUrl, models: item.models || (item.model ? [item.model] : []), tenantId: item.tenantId || item.tenant_id || 'default' })).filter(item => tenantMatches(item, tenantId)).map(({ id, name, baseUrl, models }) => ({ id, name, baseUrl, models }));
+          return json(res, 200, { tenantId, providers });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/admin/models') {
+          const catalog = await (store?.catalog?.() ?? store?.listModels?.() ?? []);
+          const configured = (Array.isArray(config.providers) ? config.providers : []).flatMap(item => (item.models || (item.model ? [item.model] : [])).map(model => ({ provider: item.id || item.provider || item.name, model, tenantId: item.tenantId || item.tenant_id || 'default' })));
+          return json(res, 200, { tenantId, models: [...catalog, ...configured].filter(item => tenantMatches(item, tenantId)).map(({ tenantId: _tenant, ...item }) => item) });
+        }
+        const evaluationMatch = url.pathname.match(/^\/api\/admin\/evaluations(?:\/([^/]+)(?:\/(pause|resume|cancel|retry-failed|status))?)?$/);
+        if (evaluationMatch) {
+          const id = evaluationMatch[1] && decodeURIComponent(evaluationMatch[1]);
+          const action = evaluationMatch[2];
+          if (!id && req.method === 'GET') {
+            const runs = await listCollection('runs');
+            return json(res, 200, { tenantId, evaluations: runs.filter(run => tenantMatches(run, tenantId)) });
+          }
+          if (!id && req.method === 'POST') {
+            if (!serviceRunner) return json(res, 503, { error: 'runner_unavailable' });
+            const spec = { ...body, metadata: { ...(body.metadata || {}), tenantId } };
+            const run = await serviceRunner.start({ ...spec, idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey });
+            return json(res, 202, { ...run, tenantId });
+          }
+          const run = await serviceRunner?.get?.(id) || store?.getRun?.(id);
+          if (!run || !tenantMatches(run, tenantId)) return json(res, 404, { error: 'evaluation_not_found' });
+          if (req.method === 'GET' || action === 'status') return json(res, 200, { ...run, tenantId });
+          if (action === 'cancel') return json(res, 200, await serviceRunner.cancel(id));
+          if (action === 'pause' || action === 'resume') {
+            const method = action === 'pause' ? 'pause' : 'resume';
+            if (typeof serviceRunner?.[method] === 'function') return json(res, 200, await serviceRunner[method](id));
+            const updated = { ...run, metadata: { ...(run.metadata || {}), tenantId, paused: action === 'pause' } };
+            const result = await (store?.updateRun ? store.updateRun(id, updated) : updated);
+            return json(res, 200, result);
+          }
+          if (action === 'retry-failed') {
+            if (!serviceRunner) return json(res, 503, { error: 'runner_unavailable' });
+            const retrySpec = { ...(run.metadata?.spec || {}), ...body, model: body.model || run.model, manifest: body.manifest || run.suiteId || run.suite, tenantId, metadata: { ...(run.metadata || {}), tenantId, retryOf: id } };
+            delete retrySpec.id;
+            return json(res, 202, await serviceRunner.start(retrySpec));
+          }
+        }
+        const feedbackMatch = url.pathname.match(/^\/api\/admin\/feedback\/(preferences|reviews|agreement|export)$/);
+        if (feedbackMatch) {
+          const kind = feedbackMatch[1];
+          if (kind === 'preferences' && req.method === 'POST') return json(res, 201, await saveAdminRecord('feedbackPreferences', { ...body, id: body.id || crypto.randomUUID(), tenantId, createdAt: new Date().toISOString() }, ['saveFeedbackPreference', 'createFeedbackPreference']));
+          if (kind === 'reviews' && req.method === 'POST') return json(res, 201, await saveAdminRecord('feedbackReviews', { ...body, id: body.id || crypto.randomUUID(), tenantId, createdAt: new Date().toISOString() }, ['saveFeedbackReview', 'createFeedbackReview']));
+          const reviews = (await listCollection('feedbackReviews')).filter(item => tenantMatches(item, tenantId));
+          if (kind === 'agreement' && req.method === 'GET') {
+            const metric = reviews.some(item => item.taskId && item.chosen) ? calculateAgreement(reviews, { tenantId }) : (() => { const total = reviews.length; const agreed = reviews.filter(item => item.agree === true || item.agreement === true || item.label === item.reference).length; return { samples: total, agreements: agreed, agreement: total ? agreed / total : null }; })();
+            return json(res, 200, { tenantId, total: metric.samples, agreed: metric.agreements, rate: metric.agreement, ...metric });
+          }
+          if (kind === 'export' && req.method === 'GET') {
+            const format = url.searchParams.get('format');
+            if (format && reviews.some(item => item.taskId && item.chosen)) return json(res, 200, { tenantId, format, data: exportFeedback(reviews, format, { tenantId }) });
+            return json(res, 200, { tenantId, preferences: (await listCollection('feedbackPreferences')).filter(item => tenantMatches(item, tenantId)), reviews });
+          }
+        }
+        const publicationMatch = url.pathname.match(/^\/api\/admin\/publications\/([^/]+)(?:\/(retract))?$/);
+        if (req.method === 'POST' && url.pathname === '/api/admin/publications') {
+          const id = String(body.id || body.evaluationId || crypto.randomUUID());
+          const record = { ...body, id, tenantId, status: body.status === 'retracted' ? 'retracted' : 'published', updatedAt: new Date().toISOString() };
+          return json(res, 201, await saveAdminRecord('publications', record, ['savePublication', 'publishEvaluation']));
+        }
+        if (publicationMatch) {
+          const id = decodeURIComponent(publicationMatch[1]); const retract = publicationMatch[2] === 'retract';
+          const current = (await listCollection('publications')).find(item => item.id === id && tenantMatches(item, tenantId));
+          if (req.method === 'GET') return current ? json(res, 200, current) : json(res, 404, { error: 'publication_not_found' });
+          const record = { ...(current || {}), ...body, id, tenantId, status: retract ? 'retracted' : (body.status || 'published'), updatedAt: new Date().toISOString() };
+          return json(res, 200, await saveAdminRecord('publications', record, ['savePublication', 'publishEvaluation']));
+        }
+        return json(res, 404, { error: 'not_found' });
       }
       if (req.method === 'GET' && url.pathname === '/api/leaderboards') {
         const data = await (store?.leaderboards?.() ?? { quality: [], arena: [], efficiency: [] }); return json(res, 200, data);

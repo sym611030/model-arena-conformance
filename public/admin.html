@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LLM Arena 管理台</title><link rel="stylesheet" href="/admin.css"></head>
+<body>
+<header><h1>LLM Arena 管理台</h1><p>租户范围内的模型、评测与反馈管理</p></header>
+<main>
+  <section class="toolbar"><label>管理员令牌 <input id="token" type="password" placeholder="Bearer token"></label><label>租户 <input id="tenant" value="default"></label><button id="connect">连接</button><span id="status">未连接</span></section>
+  <section class="cards"><article><h2>提供方</h2><pre id="providers">—</pre></article><article><h2>模型目录</h2><pre id="models">—</pre></article></section>
+  <section><div class="section-head"><h2>评测任务</h2><button id="refresh">刷新</button></div><table><thead><tr><th>编号</th><th>模型</th><th>状态</th><th>操作</th></tr></thead><tbody id="evaluations"><tr><td colspan="4">暂无数据</td></tr></tbody></table></section>
+  <section class="feedback"><h2>反馈统计</h2><div id="agreement">—</div><button id="export">导出反馈 JSON</button></section>
+</main><script src="/admin.js"></script>
+</body></html>
