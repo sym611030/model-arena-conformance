@@ -51,6 +51,13 @@ test('pairwise disagreement is returned for review', async () => {
   assert.equal(result.needs_review, true);
 });
 
+test('pairwise accepts the arena A/B winner aliases', async () => {
+  const provider = providerFrom(['{"winner":"A","rationale":"first"}', '{"winner":"B","rationale":"same after swap"}']);
+  const result = await createJudge({ provider }).pairwise({ left: 'A answer', right: 'B answer' });
+  assert.equal(result.winner, 'left');
+  assert.equal(result.needs_review, false);
+});
+
 test('judge rejects markdown, malformed JSON and unknown fields', async () => {
   for (const response of ['```json\n{"score":1,"rationale":"ok"}\n```', '{"score":1}', '{"score":1,"rationale":"ok","extra":true}']) {
     const provider = providerFrom([response]);

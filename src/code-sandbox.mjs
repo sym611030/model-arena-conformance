@@ -19,6 +19,15 @@ function finiteScore(value, fallback = undefined) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function normalizedStatus(value, passed) {
+  const status = String(value ?? '').toLowerCase();
+  if (status === 'unavailable' || status === 'disabled') return 'unavailable';
+  if (status === 'timeout' || status === 'timed_out' || status === 'timed-out') return 'timeout';
+  if (status === 'passed' || status === 'pass' || status === 'success' || status === 'ok') return 'passed';
+  if (status === 'failed' || status === 'fail' || status === 'error') return 'failed';
+  return passed ? 'passed' : 'failed';
+}
+
 function truncateOutput(value, maxBytes) {
   if (value === undefined || value === null) return { value: undefined, truncated: false };
   const text = typeof value === 'string' ? value : String(value);
@@ -104,7 +113,7 @@ export function normalizeSandboxResult(outcome, options = {}) {
     maxScore,
     type: outcome.type || 'code',
     available,
-    status: unavailable ? 'unavailable' : (outcome.status || (passed ? 'passed' : 'failed')),
+    status: unavailable ? 'unavailable' : normalizedStatus(outcome.status, passed),
     details,
     ...(tests ? { tests } : {}),
     ...(stdout.value === undefined ? {} : { stdout: stdout.value }),

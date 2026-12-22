@@ -104,8 +104,8 @@ export function validateJudgeResult(value, type) {
     throw new JudgeError('judge response criteria must be an object or array', { code: 'INVALID_SCHEMA' });
   }
   if (type === 'pairwise') {
-    if (!['left', 'right', 'tie'].includes(value.winner)) {
-      throw new JudgeError('judge response winner must be left, right or tie', { code: 'INVALID_SCHEMA' });
+    if (!['left', 'right', 'A', 'B', 'tie'].includes(value.winner)) {
+      throw new JudgeError('judge response winner must be left, right, A, B or tie', { code: 'INVALID_SCHEMA' });
     }
   } else if (!finiteNumber(value.score) || value.score < 0 || value.score > 1) {
     throw new JudgeError('judge response score must be between 0 and 1', { code: 'INVALID_SCHEMA' });
@@ -141,6 +141,8 @@ function promptFor(type, input, rubric, swapped = false) {
 }
 
 function canonicalWinner(winner, swapped) {
+  if (winner === 'A') winner = 'left';
+  if (winner === 'B') winner = 'right';
   if (!swapped || winner === 'tie') return winner;
   return winner === 'left' ? 'right' : 'left';
 }
