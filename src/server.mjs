@@ -7,6 +7,8 @@ import { createRunner } from './runner.mjs';
 import { openStore } from './store.mjs';
 import { verifyJwt, tenantIdFromClaims, rolesFromClaims } from './tenant-auth.mjs';
 import { calculateAgreement, exportFeedback } from './feedback.mjs';
+import { createProviderRegistry } from './provider-registry.mjs';
+import { createBenchmarkRegistry } from './benchmark-registry.mjs';
 
 const json = (res, status, body, headers = {}) => { const data = JSON.stringify(body); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(data), ...headers }); res.end(data); };
 const readBody = (req, maxBytes = 5 * 1024 * 1024) => new Promise((resolve, reject) => {
@@ -44,6 +46,8 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const adminToken = config.adminToken || process.env.ARENA_ADMIN_TOKEN;
   const embedSecret = config.embedSecret || process.env.ARENA_EMBED_SECRET || crypto.randomBytes(32).toString('hex');
   const serviceRunner = runner || (store ? createRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
+  const providerRegistry = config.providerRegistry || createProviderRegistry({ providers: (config.providers || []).filter(provider => provider?.baseUrl), fetchImpl });
+  const benchmarkRegistry = config.benchmarkRegistry || createBenchmarkRegistry({ cacheDir: config.datasetCacheDir, fetchImpl, baseDir: config.baseDir || process.cwd() });
   const activeMatchups = new Map();
   // Administrative records are kept behind a small adapter so deployments can
   // inject a durable store without changing the HTTP contract.
@@ -200,14 +204,32 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
         if (admin.tenantId && admin.tenantId !== tenantId) return json(res, 403, { error: 'tenant_forbidden' });
 
         if (req.method === 'GET' && url.pathname === '/api/admin/providers') {
-          const configured = Array.isArray(config.providers) ? config.providers : [];
-          const providers = configured.map(item => ({ id: item.id || item.provider || item.name, name: item.name || item.id || item.provider, baseUrl: item.baseUrl, models: item.models || (item.model ? [item.model] : []), tenantId: item.tenantId || item.tenant_id || 'default' })).filter(item => tenantMatches(item, tenantId)).map(({ id, name, baseUrl, models }) => ({ id, name, baseUrl, models }));
+          const legacy = (Array.isArray(config.providers) ? config.providers : [])
+            .filter(item => !item?.baseUrl && tenantMatches(item, tenantId))
+            .map(item => ({ id: item.id || item.provider || item.name, name: item.name || item.id || item.provider, model: item.model, models: item.models || (item.model ? [item.model] : []), tenantId }));
+          const providers = [...providerRegistry.list(tenantId), ...legacy];
           return json(res, 200, { tenantId, providers });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/admin/providers') {
+          const provider = providerRegistry.register({ ...body, tenantId, tenant: undefined });
+          return json(res, 201, { tenantId, provider });
+        }
+        const providerPreflight = url.pathname.match(/^\/api\/admin\/providers\/([^/]+)\/preflight$/);
+        if (providerPreflight && req.method === 'POST') {
+          const result = await providerRegistry.preflight(tenantId, decodeURIComponent(providerPreflight[1]), { model: body.model, checkChat: body.checkChat !== false });
+          return json(res, 200, result);
         }
         if (req.method === 'GET' && url.pathname === '/api/admin/models') {
           const catalog = await (store?.catalog?.() ?? store?.listModels?.() ?? []);
-          const configured = (Array.isArray(config.providers) ? config.providers : []).flatMap(item => (item.models || (item.model ? [item.model] : [])).map(model => ({ provider: item.id || item.provider || item.name, model, tenantId: item.tenantId || item.tenant_id || 'default' })));
-          return json(res, 200, { tenantId, models: [...catalog, ...configured].filter(item => tenantMatches(item, tenantId)).map(({ tenantId: _tenant, ...item }) => item) });
+          const configured = providerRegistry.list(tenantId).flatMap(item => (item.models || (item.model ? [item.model] : [])).map(model => ({ provider: item.id, model })));
+          return json(res, 200, { tenantId, models: [...catalog, ...configured] });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/admin/benchmarks') return json(res, 200, { tenantId, benchmarks: benchmarkRegistry.list() });
+        const benchmarkMatch = url.pathname.match(/^\/api\/admin\/benchmarks\/([^/]+)\/(cache|snapshot)$/);
+        if (benchmarkMatch && req.method === 'POST') {
+          const id = decodeURIComponent(benchmarkMatch[1]);
+          if (benchmarkMatch[2] === 'cache') return json(res, 201, { tenantId, dataset: await benchmarkRegistry.cacheDataset(id, body) });
+          return json(res, 200, { tenantId, snapshot: await benchmarkRegistry.createTaskSnapshot(id, body) });
         }
         const evaluationMatch = url.pathname.match(/^\/api\/admin\/evaluations(?:\/([^/]+)(?:\/(pause|resume|cancel|retry-failed|status))?)?$/);
         if (evaluationMatch) {
@@ -258,6 +280,9 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
           }
         }
         const publicationMatch = url.pathname.match(/^\/api\/admin\/publications\/([^/]+)(?:\/(retract))?$/);
+        if (req.method === 'GET' && url.pathname === '/api/admin/publications') {
+          return json(res, 200, { tenantId, publications: (await listCollection('publications')).filter(item => tenantMatches(item, tenantId)) });
+        }
         if (req.method === 'POST' && url.pathname === '/api/admin/publications') {
           const id = String(body.id || body.evaluationId || crypto.randomUUID());
           const record = { ...body, id, tenantId, status: body.status === 'retracted' ? 'retracted' : 'published', updatedAt: new Date().toISOString() };

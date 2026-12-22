@@ -209,6 +209,10 @@ export async function openStore(options = {}) {
   const opts = asOptions(options);
   const requestedPath = opts.filePath ?? opts.path;
   const forceJson = opts.backend === 'json' || opts.json === true || String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true' || (opts.backend !== 'sqlite' && requestedPath && extname(String(requestedPath)).toLowerCase() === '.json');
+  if (!forceJson && (opts.backend === 'postgres' || opts.connectionString || process.env.ARENA_DATABASE_URL || process.env.DATABASE_URL)) {
+    const { PostgresArenaStore } = await import('./postgres-store.mjs');
+    return new PostgresArenaStore(opts).init();
+  }
   const Store = !forceJson && DatabaseSync ? SqliteArenaStore : ArenaStore;
   return new Store(opts).init();
 }
