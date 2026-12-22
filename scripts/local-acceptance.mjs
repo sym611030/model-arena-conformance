@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const base = (process.env.ARENA_BASE_URL || process.argv[2] || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const outputDir = 'F:/CodexArtifacts/outputs/llm-arena';
-const token = process.env.ARENA_EMBED_TOKEN || '';
+const token = process.env.ARENA_EMBED_TOKEN || process.env.ARENA_ADMIN_TOKEN || '';
 const checks = [
   ['health', '/health'],
   ['catalog', '/api/catalog'],
