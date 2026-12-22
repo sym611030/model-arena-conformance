@@ -4,7 +4,7 @@ import {
   createModelSnapshot, createResultRecord, createRun, createTaskRecord, createVote,
   validateModelSnapshot, validateResultRecord, validateRun, validateTaskRecord, validateVote
 } from './domain.mjs';
-import { updateEloRatings, aggregateEfficiency } from './scoring.mjs';
+import { updateEloRatings, aggregateEfficiency, bootstrapConfidenceInterval } from './scoring.mjs';
 
 const EMPTY = { schemaVersion: 1, modelSnapshots: [], runs: [], tasks: [], results: [], votes: [] };
 const clone = (value) => structuredClone(value);
@@ -68,13 +68,17 @@ export class ArenaStore {
     for (const result of this.state.results) {
       const model = result.modelSnapshotId || result.metadata?.model || result.model;
       const score = Number(result.grade?.score ?? result.grade);
-      if (model && Number.isFinite(score)) { const row = qualityMap.get(model) || { model, total: 0, count: 0 }; row.total += score; row.count += 1; qualityMap.set(model, row); }
+      if (model && Number.isFinite(score)) { const row = qualityMap.get(model) || { model, total: 0, count: 0, values: [] }; row.total += score; row.count += 1; row.values.push(score); qualityMap.set(model, row); }
     }
-    const quality = [...qualityMap.values()].map(row => ({ model: row.model, score: row.total / row.count, samples: row.count })).sort((a, b) => b.score - a.score);
+    const quality = [...qualityMap.values()].map(row => {
+      const ci = bootstrapConfidenceInterval(row.values || [row.total / row.count], (sample) => sample.reduce((sum, value) => sum + value, 0) / sample.length, { iterations: 200, seed: 7 });
+      const snapshot = this.getModelSnapshot(row.model); const label = snapshot ? `${snapshot.provider}/${snapshot.model}` : row.model;
+      return { model: row.model, label, score: row.total / row.count, samples: row.count, evaluations: row.count, ci: { lower: ci.lower, upper: ci.upper } };
+    }).sort((a, b) => b.score - a.score);
     const matches = this.state.votes.map(vote => ({ a: vote.metadata?.modelA, b: vote.metadata?.modelB, winner: vote.winner })).filter(match => match.a && match.b);
     const ratings = updateEloRatings({}, matches);
     const arena = Object.entries(ratings).map(([model, rating]) => ({ model, rating })).sort((a, b) => b.rating - a.rating);
-    const efficiencyRecords = this.state.results.filter(result => result.status === 'completed').map(result => ({ model: result.modelSnapshotId || result.metadata?.model || result.model, usage: result.usage, latencyMs: result.latencyMs, status: result.status }));
+    const efficiencyRecords = this.state.results.filter(result => result.status === 'completed').map(result => ({ model: result.modelSnapshotId || result.metadata?.model || result.model, usage: result.usage ? { promptTokens: result.usage.promptTokens ?? result.usage.prompt_tokens, completionTokens: result.usage.completionTokens ?? result.usage.completion_tokens, totalTokens: result.usage.totalTokens ?? result.usage.total_tokens } : result.usage, promptTokens: result.usage?.promptTokens ?? result.usage?.prompt_tokens, completionTokens: result.usage?.completionTokens ?? result.usage?.completion_tokens, totalTokens: result.usage?.totalTokens ?? result.usage?.total_tokens, latencyMs: result.latencyMs, status: result.status }));
     const byModel = new Map(); for (const record of efficiencyRecords) { const key = record.model || 'unknown'; const rows = byModel.get(key) || []; rows.push(record); byModel.set(key, rows); }
     const efficiency = [...byModel].map(([model, records]) => ({ model, ...aggregateEfficiency(records) }));
     return { quality, arena, efficiency };
