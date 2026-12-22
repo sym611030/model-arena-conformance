@@ -70,7 +70,16 @@ export class BenchmarkRunner {
   }
 
   async get(id) { return this.store.getRun ? this.store.getRun(id) : this.store.runs?.get(id); }
-  async callStore(method, ...args) { if (typeof this.store[method] === 'function') return this.store[method](...args); return undefined; }
+  async callStore(method, ...args) {
+    if (typeof this.store[method] !== 'function') return undefined;
+    if (method === 'updateRun' && this.store[method].length >= 2) return this.store[method](args[0].id, args[0]);
+    if (method === 'saveResult' && args.length >= 2) {
+      const result = args[1];
+      return this.store[method]({ id: crypto.randomUUID(), runId: args[0], taskId: result.taskId, status: result.status.startsWith('failed') ? 'failed' : 'completed', answer: result.output, usage: result.usage, latencyMs: result.latencyMs, grade: result.grade, error: result.error, createdAt: this.clock().toISOString(), completedAt: this.clock().toISOString() });
+    }
+    return this.store[method](...args);
+  }
 }
 
 export function createRunner(options) { return new BenchmarkRunner(options); }
+
