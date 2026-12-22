@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRunner } from './runner.mjs';
+import { openStore } from './store.mjs';
 
 const json = (res, status, body, headers = {}) => { const data = JSON.stringify(body); res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), ...headers }); res.end(data); };
 const readBody = req => new Promise((resolve, reject) => { let data = ''; req.on('data', c => { data += c; if (data.length > 5e6) reject(new Error('request too large')); }); req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); } }); req.on('error', reject); });
@@ -81,6 +82,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
 export function startServer(options = {}) { const server = createServer(options); const port = options.port || Number(process.env.PORT) || 3000; return new Promise(resolve => server.listen(port, () => resolve({ server, port }))); }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  startServer().then(({ port }) => console.log(`LLM Arena listening on ${port}`));
+  const filePath = process.env.ARENA_STORE_PATH || process.env.ARENA_STORE_FILE || './arena-store.json';
+  openStore({ filePath }).then(store => startServer({ store })).then(({ port }) => console.log(`LLM Arena listening on ${port}`));
 }
 

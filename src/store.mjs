@@ -4,6 +4,7 @@ import {
   createModelSnapshot, createResultRecord, createRun, createTaskRecord, createVote,
   validateModelSnapshot, validateResultRecord, validateRun, validateTaskRecord, validateVote
 } from './domain.mjs';
+import { updateEloRatings, aggregateEfficiency } from './scoring.mjs';
 
 const EMPTY = { schemaVersion: 1, modelSnapshots: [], runs: [], tasks: [], results: [], votes: [] };
 const clone = (value) => structuredClone(value);
@@ -62,7 +63,21 @@ export class ArenaStore {
   catalog() { return this.listModelSnapshots(); }
   listModels() { return this.listModelSnapshots(); }
   getModel(id) { return this.getModelSnapshot(id); }
-  leaderboards() { return { quality: [], arena: [], efficiency: [] }; }
+  leaderboards() {
+    const qualityMap = new Map();
+    for (const result of this.state.results) {
+      const model = result.modelSnapshotId || result.metadata?.model || result.model;
+      const score = Number(result.grade?.score ?? result.grade);
+      if (model && Number.isFinite(score)) { const row = qualityMap.get(model) || { model, total: 0, count: 0 }; row.total += score; row.count += 1; qualityMap.set(model, row); }
+    }
+    const quality = [...qualityMap.values()].map(row => ({ model: row.model, score: row.total / row.count, samples: row.count })).sort((a, b) => b.score - a.score);
+    const matches = this.state.votes.map(vote => ({ a: vote.metadata?.modelA, b: vote.metadata?.modelB, winner: vote.winner })).filter(match => match.a && match.b);
+    const ratings = updateEloRatings({}, matches);
+    const arena = Object.entries(ratings).map(([model, rating]) => ({ model, rating })).sort((a, b) => b.rating - a.rating);
+    const efficiencyRecords = this.state.results.filter(result => result.status === 'completed').map(result => ({ model: result.modelSnapshotId || result.metadata?.model || result.model, usage: result.usage, latencyMs: result.latencyMs, status: result.status }));
+    const efficiency = efficiencyRecords.length ? [{ model: 'all', ...aggregateEfficiency(efficiencyRecords) }] : [];
+    return { quality, arena, efficiency };
+  }
 
   async saveRun(input) {
     const value = input?.schemaVersion ? input : createRun(input);

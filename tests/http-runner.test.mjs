@@ -36,3 +36,4 @@ test('runner persists versioned run with ArenaStore', async () => {
   const run = await runner.start({ manifest: { id: 'smoke', version: '1', tasks: [{ id: 't1', prompt: 'hi' }] }, model: 'm' });
   assert.equal(run.suiteId, 'smoke'); assert.equal(store.getRun(run.id).suiteId, 'smoke');
 });
+
