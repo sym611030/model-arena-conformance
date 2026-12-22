@@ -8,7 +8,8 @@ const token = process.env.ARENA_EMBED_TOKEN || '';
 const checks = [
   ['health', '/health'],
   ['catalog', '/api/catalog'],
-  ['leaderboards', '/api/leaderboards']
+  ['leaderboards', '/api/leaderboards'],
+  ['admin static UI', '/admin.html']
 ];
 
 function redacted(value) {
@@ -34,6 +35,9 @@ for (const [name, path] of checks) results.push(await check(name, path));
 const uiCheck = { name: 'embed static UI', path: '/index.html', ok: false, status: 0 };
 try { const response = await fetch(`${base}/index.html`); uiCheck.status = response.status; uiCheck.ok = response.ok; } catch (error) { uiCheck.error = String(error.message || error); }
 results.push(uiCheck);
+if (process.env.ARENA_ADMIN_TOKEN) {
+  results.push(await check('admin benchmark registry', '/api/admin/benchmarks'));
+}
 const report = { generated_at: new Date().toISOString(), base_url: base, ok: results.every(item => item.ok), checks: results };
 await mkdir(resolve(outputDir), { recursive: true });
 await writeFile(resolve(outputDir, 'local-acceptance.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
