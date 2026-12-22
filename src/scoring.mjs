@@ -7,6 +7,7 @@ export function gradeObjective(answer, rubric = {}) {
   const type = rubric.type ?? rubric.kind ?? 'exact';
   let passed = false;
   let score = 0;
+  let explicitScore = false;
   let expected = rubric.expected ?? rubric.answer;
   if (type === 'exact') passed = String(answer ?? '').trim() === String(expected ?? '').trim();
   else if (type === 'contains') {
@@ -19,10 +20,9 @@ export function gradeObjective(answer, rubric = {}) {
   } else if (type === 'json') {
     try { passed = deepMatch(typeof answer === 'string' ? JSON.parse(answer) : answer, expected); } catch { passed = false; }
   } else if (type === 'custom' && typeof rubric.grader === 'function') {
-    const result = rubric.grader(answer, rubric); passed = Boolean(result?.passed ?? result); score = finite(result?.score) ? result.score : 0;
+    const result = rubric.grader(answer, rubric); passed = Boolean(result?.passed ?? result); score = finite(result?.score) ? result.score : 0; explicitScore = finite(result?.score);
   } else throw new TypeError(`unsupported objective rubric type: ${type}`);
-  if (!finite(score)) score = passed ? 1 : 0;
-  if (!passed && type !== 'custom') score = 0;
+  if (!explicitScore) score = passed ? 1 : 0;
   return { passed, score, maxScore: rubric.maxScore ?? 1, type, expected, details: rubric.details };
 }
 
