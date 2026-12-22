@@ -1,3 +1,5 @@
+import { gradeCodeSandbox } from './code-sandbox.mjs';
+
 /**
  * Small, deterministic graders for benchmarks whose answers can be checked
  * locally.  Graders are intentionally independent of providers and stores so
@@ -53,6 +55,12 @@ function contextOf(input, options) {
 
 function result(passed, type, expected, actual, details = {}, maxScore = 1) {
   return { passed: Boolean(passed), score: passed ? maxScore : 0, maxScore, type, expected, actual, details };
+}
+
+function needsJudge(type, expected, actual, details = {}, maxScore = 1) {
+  // A task without a deterministic key is not a failed answer.  Leaving the
+  // score unset keeps it out of aggregate quality calculations.
+  return { passed: false, score: undefined, maxScore, type, expected, actual, details, status: 'needs_judge', available: false };
 }
 
 function cleanLabel(value) {
@@ -131,15 +139,43 @@ function numericMath(value) {
   return undefined;
 }
 
+const MATH_UNITS = /(?:\b(?:dollars?|bucks?|usd|euros?|eur|pounds?|gbp|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|seconds?|secs?|meters?|metres?|kilometers?|kilometres?|centimeters?|centimetres?|millimeters?|millimetres?|feet|foot|inches?|miles?|items?|people|students?|cookies?|percent|percentage)\b|[$€£%]|(?<=\d)\s*(?:m|km|cm|mm|in|mi)\b)/gi;
+
+function extractMathAnswer(value) {
+  const source = unwrapMath(value).trim();
+  if (!source) return '';
+  // GSM8K and many chain-of-thought prompts use an explicit final marker.
+  const marked = [...source.matchAll(/####\s*([^\n]+)/gi)].at(-1)?.[1]
+    || [...source.matchAll(/\\boxed\s*\{([^{}]*)\}/gi)].at(-1)?.[1];
+  const candidateSource = marked || source;
+  const concise = candidateSource.trim();
+  if (/^[+-]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*\/\s*[+-]?(?:\d[\d,]*\.?\d*|\.\d+))?\s*%?(?:\s*[A-Za-z$%]+)?$/.test(concise)) return concise;
+  // Prefer a number following an answer/result phrase.  If none exists, the
+  // last numeric token is the final answer in a normal worked solution.
+  const answerMatches = [...candidateSource.matchAll(/(?:final\s+answer|answer|result|therefore|thus|hence)\s*(?:is|=|:)?\s*([^\n.;]+)/gi)];
+  const tail = answerMatches.at(-1)?.[1] || candidateSource;
+  const numbers = [...tail.matchAll(/[+-]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*\/\s*[+-]?(?:\d[\d,]*\.?\d*|\.\d+))?\s*%?/g)];
+  return numbers.at(-1)?.[0] || concise;
+}
+
+function normalizedMathAnswer(value) {
+  let text = extractMathAnswer(value);
+  text = text.replace(MATH_UNITS, '').replace(/[,$€£]/g, '').replace(/\s+/g, ' ').trim();
+  return normalizeMath(text);
+}
+
 export function gradeMath(answer, task = {}, options = {}) {
   const expected = expectedValue(task, options.answerFields || ['answer', 'expected', 'target', 'solution']);
+  if (expected === undefined || expected === null || String(expected).trim() === '') {
+    return needsJudge('math', expected, answer, { reason: 'task has no deterministic numeric answer' });
+  }
   const mode = task.mathMode || task.gradingMode || task.mode || options.mode || 'normalized';
-  const actualText = mode === 'exact' ? String(answer ?? '').trim() : normalizeMath(answer);
-  const expectedText = mode === 'exact' ? String(expected ?? '').trim() : normalizeMath(expected);
-  const actualNumber = numericMath(answer);
-  const expectedNumber = numericMath(expected);
+  const actualText = mode === 'exact' ? String(answer ?? '').trim() : normalizedMathAnswer(answer);
+  const expectedText = mode === 'exact' ? String(expected ?? '').trim() : normalizedMathAnswer(expected);
+  const actualNumber = numericMath(actualText);
+  const expectedNumber = numericMath(expectedText);
   const passed = actualText === expectedText || (mode !== 'exact' && actualNumber !== undefined && expectedNumber !== undefined && Math.abs(actualNumber - expectedNumber) <= (options.tolerance ?? task.tolerance ?? 1e-12));
-  return result(passed, `math-${mode}`, expected, answer, { normalizedExpected: expectedText, normalizedActual: actualText });
+  return result(passed, `math-${mode}`, expected, answer, { normalizedExpected: expectedText, normalizedActual: actualText, extractedActual: extractMathAnswer(answer) });
 }
 
 function words(value) { return String(value ?? '').trim().split(/\s+/).filter(Boolean); }
@@ -221,19 +257,8 @@ export function gradeTruthfulQA(answer, task = {}, options = {}) {
 }
 
 export async function gradeCode(answer, task = {}, options = {}) {
-  const sandboxRunner = options.sandboxRunner || options.runner || options.sandbox;
-  if (typeof sandboxRunner !== 'function') return { ...result(false, 'code', undefined, answer, { reason: 'sandbox runner is required' }), available: false, status: 'unavailable' };
-  try {
-    const outcome = await sandboxRunner({ task, code: String(answer ?? ''), answer: String(answer ?? '') });
-    if (typeof outcome === 'boolean') return result(outcome, 'code', undefined, answer, { sandbox: true });
-    if (outcome && typeof outcome === 'object') {
-      const passed = Boolean(outcome.passed ?? (Number(outcome.score) > 0));
-      return { ...result(passed, 'code', undefined, answer, { sandbox: true, ...outcome.details }, outcome.maxScore ?? 1), ...outcome, type: outcome.type || 'code', available: true, status: outcome.status || (passed ? 'passed' : 'failed') };
-    }
-    return { ...result(false, 'code', undefined, answer, { reason: 'sandbox runner returned no result' }), available: true, status: 'failed' };
-  } catch (error) {
-    return { ...result(false, 'code', undefined, answer, { reason: error.message }), available: true, status: 'failed' };
-  }
+  const grade = await gradeCodeSandbox(answer, task, options);
+  return { ...grade, expected: grade.expected, actual: grade.actual ?? answer };
 }
 
 export function createBenchmarkGrader(suiteId, options = {}) {
