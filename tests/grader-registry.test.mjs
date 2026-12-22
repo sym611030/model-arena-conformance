@@ -62,3 +62,12 @@ test('code grader reports unavailable until a sandbox runner is injected', async
   assert.equal(available.available, true);
   assert.equal(available.passed, true);
 });
+
+test('judge-only suites preserve answers as needs_judge', async () => {
+  for (const suite of ['longbench', 'alpacaeval-2', 'livebench']) {
+    const grade = await createBenchmarkGrader(suite)({ task: { id: 'task-1' }, completion: { content: 'answer' } });
+    assert.equal(grade.status, 'needs_judge');
+    assert.equal(grade.score, undefined);
+    assert.equal(grade.available, false);
+  }
+});

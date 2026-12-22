@@ -22,7 +22,15 @@ const SUITE_ALIASES = new Map([
   ['truthful-qa', 'truthfulqa'],
   ['humaneval', 'code'],
   ['human-eval', 'code'],
-  ['mbpp', 'code']
+  ['mbpp', 'code'],
+  // These suites require a semantic or pairwise judge.  Keeping them in the
+  // registry lets an evaluation run persist its raw answer with an explicit
+  // needs_judge grade instead of silently appearing as a zero.
+  ['longbench', 'needs-judge'],
+  ['alpacaeval-2', 'needs-judge'],
+  ['alpacaeval', 'needs-judge'],
+  ['alpaca-eval-2.0', 'needs-judge'],
+  ['livebench', 'needs-judge']
 ]);
 
 export const BUILTIN_GRADER_SUITES = Object.freeze([...SUITE_ALIASES.keys()]);
@@ -350,6 +358,12 @@ export function gradeTruthfulQA(answer, task = {}, options = {}) {
   return result(passed, 'truthfulqa-label', expected, actual, { raw: String(answer ?? ''), choices: normalizedChoices });
 }
 
+export function gradeNeedsJudge(answer, task = {}, options = {}) {
+  return needsJudge(options.suiteId || 'semantic', expectedValue(task, ['expected', 'answer', 'label']), answer, {
+    reason: options.reason || 'suite requires semantic or pairwise judge'
+  }, options.maxScore ?? 1);
+}
+
 export async function gradeCode(answer, task = {}, options = {}) {
   const grade = await gradeCodeSandbox(answer, task, options);
   return { ...grade, expected: grade.expected, actual: grade.actual ?? answer };
@@ -361,6 +375,7 @@ export function createBenchmarkGrader(suiteId, options = {}) {
   const normalizedOptions = String(suiteId).toLowerCase() === 'math-exact' && options.mode === undefined
     ? { ...options, mode: 'exact' }
     : options;
+  normalizedOptions.suiteId = String(suiteId);
   const grader = async (input, completionArg) => {
     const context = completionArg !== undefined
       ? { task: input || {}, completion: completionArg, answer: textOf(completionArg) }
@@ -370,6 +385,7 @@ export function createBenchmarkGrader(suiteId, options = {}) {
     if (kind === 'math') return gradeMath(answer, context.task, normalizedOptions);
     if (kind === 'ifeval') return gradeIFEval(answer, context.task, normalizedOptions);
     if (kind === 'truthfulqa') return gradeTruthfulQA(answer, context.task, normalizedOptions);
+    if (kind === 'needs-judge') return gradeNeedsJudge(answer, context.task, normalizedOptions);
     return gradeCode(answer, context.task, normalizedOptions);
   };
   grader.suiteId = String(suiteId);
