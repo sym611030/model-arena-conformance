@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import {
   createModelSnapshot, createResultRecord, createRun, createTaskRecord, createVote,
   validateModelSnapshot, validateResultRecord, validateRun, validateTaskRecord, validateVote
@@ -199,7 +199,8 @@ export function sqliteAvailable() { return Boolean(DatabaseSync); }
 const asOptions = (options) => typeof options === 'string' ? { filePath: options } : (options || {});
 export async function openStore(options = {}) {
   const opts = asOptions(options);
-  const forceJson = opts.backend === 'json' || opts.json === true || String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true';
+  const requestedPath = opts.filePath ?? opts.path;
+  const forceJson = opts.backend === 'json' || opts.json === true || String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true' || (opts.backend !== 'sqlite' && requestedPath && extname(String(requestedPath)).toLowerCase() === '.json');
   const Store = !forceJson && DatabaseSync ? SqliteArenaStore : ArenaStore;
   return new Store(opts).init();
 }
