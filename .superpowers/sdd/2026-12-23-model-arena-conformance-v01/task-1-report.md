@@ -2,7 +2,7 @@
 
 ## Status
 
-Complete. Task 1 packaged the repository-level v0.1 design identity, onboarding, license, roadmap, and implementation ledger.
+Complete. Task 1 packaged the repository-level v0.1 design identity, onboarding, license, roadmap, implementation ledger, and approved implementation plan.
 
 ## Files changed
 
@@ -10,16 +10,18 @@ Complete. Task 1 packaged the repository-level v0.1 design identity, onboarding,
 - `LICENSE` adds the MIT license for 2026 with local Git owner `sym611030`.
 - `docs/roadmap.md` records the v0.1 package and the planned conformance, review, service-quality, and later tracks.
 - `.superpowers/sdd/2026-12-23-model-arena-conformance-v01/progress.md` records the preflight task table, implementation rulings, acceptance checklist, and completion pointer.
+- `docs/superpowers/plans/2026-12-23-model-arena-conformance-v01.md` is tracked so the README and ledger links resolve in a clone.
 
 ## Verification
 
 - `npm test` — 42 passed, 0 failed.
-- `git diff --check` — passed. Git reported only the normal LF-to-CRLF normalization warning for edited text files.
+- `git diff --check` — passed before the packaging fix and again after it.
 - Credential-pattern search across `README.md`, `docs`, `prototype`, `public`, and `src` — no matches.
 
-## Commit
+## Commits
 
-Commit message: `docs: package v0.1 design repository`
+- `c8033e89b67e40042eae14caa10b9a83a6656eb3` — `docs: package v0.1 design repository`
+- Follow-up packaging fix — `docs: track v0.1 implementation plan`
 
 ## Concerns
 
