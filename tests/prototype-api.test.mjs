@@ -33,6 +33,15 @@ test('prototype API sends bearer and tenant headers while keeping token out of U
   assert.equal(request.options.headers.get('X-Tenant-Id'), 'tenant-a');
 });
 
+test('prototype API lists configured benchmarks', async () => {
+  const api = createConformanceApi({
+    base: 'https://arena.test', token: 'token', tenant: 'tenant-a',
+    fetchImpl: async url => ({ ok: true, status: 200, json: async () => ({ benchmarks: [{ id: 'benchmark-smoke', version: '1.0.0' }] }) })
+  });
+  const result = await api.listBenchmarks();
+  assert.equal(result.benchmarks[0].id, 'benchmark-smoke');
+});
+
 test('prototype API defaults to the current origin for an http page', () => {
   const config = readApiConfig({ protocol: 'http:', origin: 'http://127.0.0.1:4174', href: 'http://127.0.0.1:4174/index.html', search: '' });
   assert.equal(config.enabled, false);

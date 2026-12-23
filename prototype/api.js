@@ -49,6 +49,7 @@ export function createConformanceApi({ base, token, tenant = '', fetchImpl = glo
   };
   return {
     listProviders() { return request('/api/admin/providers'); },
+    listBenchmarks() { return request('/api/admin/benchmarks'); },
     registerProvider(provider) { return request('/api/admin/providers', { method: 'POST', body: JSON.stringify(provider) }); },
     preflightProvider(id, options = {}) {
       return request(`/api/admin/providers/${encodeURIComponent(id)}/preflight`, {
