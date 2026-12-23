@@ -9,6 +9,8 @@ import { verifyJwt, tenantIdFromClaims, rolesFromClaims } from './tenant-auth.mj
 import { calculateAgreement, exportFeedback } from './feedback.mjs';
 import { createProviderRegistry } from './provider-registry.mjs';
 import { createBenchmarkRegistry } from './benchmark-registry.mjs';
+import { createConformanceRunner } from './conformance-runner.mjs';
+import { summarizePairedComparison } from './conformance-stats.mjs';
 
 const json = (res, status, body, headers = {}) => { const data = JSON.stringify(body); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(data), ...headers }); res.end(data); };
 const readBody = (req, maxBytes = 5 * 1024 * 1024) => new Promise((resolve, reject) => {
@@ -46,6 +48,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const adminToken = config.adminToken || process.env.ARENA_ADMIN_TOKEN;
   const embedSecret = config.embedSecret || process.env.ARENA_EMBED_SECRET || crypto.randomBytes(32).toString('hex');
   const serviceRunner = runner || (store ? createRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
+  const conformanceRunner = config.conformanceRunner || (store ? createConformanceRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
   const providerRegistry = config.providerRegistry || createProviderRegistry({ providers: (config.providers || []).filter(provider => provider?.baseUrl), fetchImpl });
   const benchmarkRegistry = config.benchmarkRegistry || createBenchmarkRegistry({ cacheDir: config.datasetCacheDir, fetchImpl, baseDir: config.baseDir || process.cwd() });
   const activeMatchups = new Map();
@@ -230,6 +233,43 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
           const id = decodeURIComponent(benchmarkMatch[1]);
           if (benchmarkMatch[2] === 'cache') return json(res, 201, { tenantId, dataset: await benchmarkRegistry.cacheDataset(id, body) });
           return json(res, 200, { tenantId, snapshot: await benchmarkRegistry.createTaskSnapshot(id, body) });
+        }
+        const conformanceMatch = url.pathname.match(/^\/api\/admin\/conformance(?:\/([^/]+))?$/);
+        if (conformanceMatch) {
+          const id = conformanceMatch[1] && decodeURIComponent(conformanceMatch[1]);
+          if (!id && req.method === 'POST') {
+            if (!conformanceRunner) return json(res, 503, { error: 'conformance_runner_unavailable' });
+            const resolveSide = async side => {
+              const sideValue = body[side] || body[side + 'Provider'] || body.endpoints?.[side];
+              const providerId = body[side + 'ProviderId'] || sideValue?.providerId;
+              if (providerId) return providerRegistry.runtime(tenantId, providerId);
+              return sideValue;
+            };
+            const official = await resolveSide('official');
+            const vendor = await resolveSide('vendor');
+            if (!official || !vendor) return json(res, 400, { error: 'official_and_vendor_endpoints_required' });
+            const spec = {
+              ...body,
+              official,
+              vendor,
+              metadata: { ...(body.metadata || {}), tenantId, kind: 'conformance' },
+              idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey
+            };
+            delete spec.officialProviderId;
+            delete spec.vendorProviderId;
+            const run = await conformanceRunner.start(spec);
+            return json(res, 202, { ...run, tenantId });
+          }
+          if (id && req.method === 'GET') {
+            const run = await conformanceRunner?.get?.(id) || store?.getRun?.(id);
+            if (!run || !tenantMatches(run, tenantId)) return json(res, 404, { error: 'conformance_not_found' });
+            const comparison = summarizePairedComparison(run.results || [], {
+              protocolMatch: run.protocolMatch,
+              thresholds: run.metadata?.thresholds || {}
+            });
+            return json(res, 200, { ...run, tenantId, comparison });
+          }
+          return json(res, 405, { error: 'method_not_allowed' });
         }
         const evaluationMatch = url.pathname.match(/^\/api\/admin\/evaluations(?:\/([^/]+)(?:\/(pause|resume|cancel|retry-failed|status))?)?$/);
         if (evaluationMatch) {
