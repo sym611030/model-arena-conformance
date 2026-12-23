@@ -4,9 +4,19 @@ import {
   createModelSnapshot, createResultRecord, createRun, createTaskRecord, createVote,
   validateModelSnapshot, validateResultRecord, validateRun, validateTaskRecord, validateVote
 } from './domain.mjs';
+import {
+  createCanonicalModel, createProviderDeployment, createOfficialBaseline, createEvaluationProtocol,
+  createEvaluationPlan, createPairedRun, createComparisonReport,
+  validateCanonicalModel, validateProviderDeployment, validateOfficialBaseline, validateEvaluationProtocol,
+  validateEvaluationPlan, validatePairedRun, validateComparisonReport
+} from './conformance-domain.mjs';
 import { updateEloRatings, aggregateEfficiency, bootstrapConfidenceInterval } from './scoring.mjs';
 
-const EMPTY = { schemaVersion: 1, modelSnapshots: [], runs: [], tasks: [], results: [], votes: [] };
+const EMPTY = {
+  schemaVersion: 1, modelSnapshots: [], runs: [], tasks: [], results: [], votes: [],
+  canonicalModels: [], providerDeployments: [], officialBaselines: [], evaluationProtocols: [],
+  evaluationPlans: [], pairedRuns: [], comparisonReports: []
+};
 const clone = (value) => structuredClone(value);
 
 /** A small JSON persistence layer. It has the same collection semantics needed by the
@@ -150,6 +160,75 @@ export class ArenaStore {
   async createVote(input) { return this.saveVote(input); }
   async recordVote(input) { return this.saveVote(input); }
   listVotes(filter = {}) { return clone(this.state.votes.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+
+  async saveCanonicalModel(input) {
+    const value = input?.schemaVersion ? input : createCanonicalModel(input);
+    const out = this._insert('canonicalModels', value, validateCanonicalModel); await this._flush(); return out;
+  }
+  async createCanonicalModel(input) { return this.saveCanonicalModel(input); }
+  async saveCanonical(input) { return this.saveCanonicalModel(input); }
+  getCanonicalModel(id) { const found = this.state.canonicalModels.find((item) => item.id === id); return found && clone(found); }
+  listCanonicalModels(filter = {}) { return clone(this.state.canonicalModels.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listCanonical() { return this.listCanonicalModels(); }
+
+  async saveProviderDeployment(input) {
+    const value = input?.schemaVersion ? input : createProviderDeployment(input);
+    const out = this._insert('providerDeployments', value, validateProviderDeployment); await this._flush(); return out;
+  }
+  async createProviderDeployment(input) { return this.saveProviderDeployment(input); }
+  async saveDeployment(input) { return this.saveProviderDeployment(input); }
+  getProviderDeployment(id) { const found = this.state.providerDeployments.find((item) => item.id === id); return found && clone(found); }
+  listProviderDeployments(filter = {}) { return clone(this.state.providerDeployments.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listDeployments(filter = {}) { return this.listProviderDeployments(filter); }
+
+  async saveOfficialBaseline(input) {
+    const value = input?.schemaVersion ? input : createOfficialBaseline(input);
+    const out = this._insert('officialBaselines', value, validateOfficialBaseline); await this._flush(); return out;
+  }
+  async createOfficialBaseline(input) { return this.saveOfficialBaseline(input); }
+  async saveBaseline(input) { return this.saveOfficialBaseline(input); }
+  getOfficialBaseline(id) { const found = this.state.officialBaselines.find((item) => item.id === id); return found && clone(found); }
+  listOfficialBaselines(filter = {}) { return clone(this.state.officialBaselines.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listBaselines(filter = {}) { return this.listOfficialBaselines(filter); }
+
+  async saveEvaluationProtocol(input) {
+    const value = input?.schemaVersion ? input : createEvaluationProtocol(input);
+    const out = this._insert('evaluationProtocols', value, validateEvaluationProtocol); await this._flush(); return out;
+  }
+  async createEvaluationProtocol(input) { return this.saveEvaluationProtocol(input); }
+  async saveProtocol(input) { return this.saveEvaluationProtocol(input); }
+  getEvaluationProtocol(id) { const found = this.state.evaluationProtocols.find((item) => item.id === id); return found && clone(found); }
+  listEvaluationProtocols(filter = {}) { return clone(this.state.evaluationProtocols.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listProtocols(filter = {}) { return this.listEvaluationProtocols(filter); }
+
+  async saveEvaluationPlan(input) {
+    const value = input?.schemaVersion ? input : createEvaluationPlan(input);
+    const out = this._insert('evaluationPlans', value, validateEvaluationPlan); await this._flush(); return out;
+  }
+  async createEvaluationPlan(input) { return this.saveEvaluationPlan(input); }
+  async savePlan(input) { return this.saveEvaluationPlan(input); }
+  getEvaluationPlan(id) { const found = this.state.evaluationPlans.find((item) => item.id === id); return found && clone(found); }
+  listEvaluationPlans(filter = {}) { return clone(this.state.evaluationPlans.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listPlans(filter = {}) { return this.listEvaluationPlans(filter); }
+
+  async savePairedRun(input) {
+    const value = input?.schemaVersion ? input : createPairedRun(input);
+    const out = this._insert('pairedRuns', value, validatePairedRun); await this._flush(); return out;
+  }
+  async createPairedRun(input) { return this.savePairedRun(input); }
+  async savePairedEvaluation(input) { return this.savePairedRun(input); }
+  getPairedRun(id) { const found = this.state.pairedRuns.find((item) => item.id === id); return found && clone(found); }
+  listPairedRuns(filter = {}) { return clone(this.state.pairedRuns.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+
+  async saveComparisonReport(input) {
+    const value = input?.schemaVersion ? input : createComparisonReport(input);
+    const out = this._insert('comparisonReports', value, validateComparisonReport); await this._flush(); return out;
+  }
+  async createComparisonReport(input) { return this.saveComparisonReport(input); }
+  async saveReport(input) { return this.saveComparisonReport(input); }
+  getComparisonReport(id) { const found = this.state.comparisonReports.find((item) => item.id === id); return found && clone(found); }
+  listComparisonReports(filter = {}) { return clone(this.state.comparisonReports.filter((item) => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  listReports(filter = {}) { return this.listComparisonReports(filter); }
 
   exportState() { return clone(this.state); }
 }
