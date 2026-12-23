@@ -4,7 +4,7 @@ Model Arena Conformance is a conformance-first model arena for comparing provide
 
 ## Repository status
 
-The v0.1 package contains the approved design documents, the existing Node.js evaluation service, and a self-contained static evidence-workspace prototype. The planned public repository is `sym611030/model-arena-conformance`.
+The v0.1 package contains the approved design documents, the existing Node.js evaluation service, and a self-contained static evidence-workspace prototype. The public repository is [sym611030/model-arena-conformance](https://github.com/sym611030/model-arena-conformance).
 
 ## Entry points
 

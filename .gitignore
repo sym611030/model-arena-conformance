@@ -4,3 +4,6 @@
 arena-store.json
 *.tmp
 datasets/
+.superpowers/sdd/
+tmp-shot.png
+*-shot.png
