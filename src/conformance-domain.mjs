@@ -28,7 +28,7 @@ const sortedValue = (value) => Array.isArray(value) ? value.map(sortedValue) : i
 function protocolDigest(protocol) {
   const fields = {
     benchmarkId: protocol.benchmarkId, benchmarkVersion: protocol.benchmarkVersion, datasetSha256: protocol.datasetSha256,
-    taskSplit: protocol.taskSplit, promptTemplate: protocol.promptTemplate, systemPrompt: protocol.systemPrompt,
+    taskSplit: protocol.taskSplit, promptTemplate: protocol.promptTemplate, systemPrompt: protocol.systemPrompt, responseFormat: protocol.responseFormat,
     fewShot: protocol.fewShot, sampling: protocol.sampling, seed: protocol.seed, outputLimit: protocol.outputLimit,
     reasoningControls: protocol.reasoningControls, tools: protocol.tools, sandbox: protocol.sandbox, judge: protocol.judge,
     graderVersion: protocol.graderVersion, retryPolicy: protocol.retryPolicy, timeoutPolicy: protocol.timeoutPolicy,
