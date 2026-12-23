@@ -2,9 +2,13 @@
 
 ## v0.1 Design
 
-- Requirements, reference projects, code audit, protocol, architecture, design system, and UI/UX specification
-- Static visual prototype
-- Public repository and version tag
+The v0.1 package establishes the repository identity and a reviewable design baseline for conformance testing.
+
+- Product requirements, reference projects, code audit, protocol, architecture, design system, and UI/UX specification
+- Static visual prototype at `prototype/index.html`
+- Existing API-backed service at `src/server.mjs` and `public/index.html`
+- Public repository target `sym611030/model-arena-conformance`
+- Design package acceptance and implementation ledger in `.superpowers/sdd/2026-12-23-model-arena-conformance-v01/progress.md`
 
 ## v0.2 Conformance core
 

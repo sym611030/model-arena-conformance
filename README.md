@@ -1,41 +1,44 @@
-# LLM Arena
+# Model Arena Conformance
 
-LLM Arena is a standalone multi-tenant text-model evaluation service with separate quality, Arena Elo, and efficiency boards. The browser client in `public/` is static and can be served by the same HTTP server or embedded in an iframe. The Chinese admin console is available at `/admin.html`.
+Model Arena Conformance is a conformance-first model arena for comparing provider deployments with an official model baseline under a locked evaluation protocol. It preserves task-level evidence so quality differences can be separated from protocol mismatches, service failures, routing behavior, and incomplete runs.
 
-## Local UI
+## Repository status
 
-Start the service, then open `/index.html`. For an iframe, issue a short-lived embed token server-side and pass it as `?embed_token=…`; the client sends it in an `Authorization` header and never writes it to the page or local storage.
+The v0.1 package contains the approved design documents, the existing Node.js evaluation service, and a self-contained static evidence-workspace prototype. The planned public repository is `sym611030/model-arena-conformance`.
+
+## Entry points
+
+- Prototype: open `prototype/index.html` from a static file server. The prototype runs locally without provider credentials or network calls.
+- Existing service: run `node src/server.mjs`, then open `http://127.0.0.1:3000/index.html`. The service provides the API-backed arena and the Chinese admin console at `/admin.html`.
+
+Example local service commands:
 
 ```powershell
-$env:ARENA_ADMIN_TOKEN = 'set-this-server-side'
 node src/server.mjs
 node scripts/local-acceptance.mjs http://127.0.0.1:3000
 ```
 
-The acceptance report is written to `F:\CodexArtifacts\outputs\llm-arena\local-acceptance.json` with credential-shaped values redacted.
+The local acceptance report is written to `F:\CodexArtifacts\outputs\llm-arena\local-acceptance.json` with credential-shaped values redacted.
 
-## Admin capabilities
+## Design documents
 
-The admin API supports tenant-scoped provider discovery and preflight, model catalogs, evaluation lifecycle controls, benchmark registry inspection, feedback review, agreement metrics, JSONL/CSV/DPO/Reward Model exports, and leaderboard publication or withdrawal.
+- [Approved conformance design](docs/superpowers/specs/2026-12-23-model-arena-conformance-design.md)
+- [Implementation plan](docs/superpowers/plans/2026-12-23-model-arena-conformance-v01.md)
+- [Product requirements](docs/product-requirements.md)
+- [Evaluation protocol](docs/evaluation-protocol.md)
+- [Architecture](docs/architecture.md)
+- [Roadmap](docs/roadmap.md)
 
-Provider credentials stay server-side. Configure a provider with a `secretRef` such as `{ "type": "env", "name": "ARENA_PROVIDER_KEY" }`, then call the preflight route with an explicit model to verify `/models` and `chat/completions`.
+## Local verification
 
-```text
-GET  /api/admin/providers
-POST /api/admin/providers
-POST /api/admin/providers/:id/preflight
-GET  /api/admin/models
-GET  /api/admin/benchmarks
-POST /api/admin/evaluations
-GET  /api/admin/evaluations/:id
-POST /api/admin/evaluations/:id/{pause|resume|cancel|retry-failed}
-GET  /api/admin/feedback/export?format=dpo
-POST /api/admin/publications
-POST /api/admin/publications/:id/retract
+Run the existing Node.js test suite from the repository root:
+
+```powershell
+npm test
 ```
 
-The service accepts OIDC/JWT tenant claims when `ARENA_ADMIN_JWT_SECRET` is configured and supports a local `ARENA_ADMIN_TOKEN` for standalone deployments. The PostgreSQL backend is selected with `ARENA_DATABASE_URL` or `backend: "postgres"`. SQLite remains the default local backend and JSON is available with `ARENA_STORE_JSON=true`.
+The v0.1 package acceptance checklist is recorded in the implementation ledger at `.superpowers/sdd/2026-12-23-model-arena-conformance-v01/progress.md`.
 
-## Example configuration
+## Credentials and configuration
 
-Copy `arena.config.example.json` to a deployment-specific location. Keep API keys in environment variables; do not commit them or expose them to the browser.
+Provider credentials remain server-side. Use environment variables or a deployment-specific configuration file based on `arena.config.example.json`. Do not place API keys, tokens, or other secrets in static assets, documentation, or commits.
