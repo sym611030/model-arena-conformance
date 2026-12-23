@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Static conformance-first model arena evidence workspace"><link rel="icon" href="data:,"><title>Model Arena · Conformance Console</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell"><aside class="rail" aria-label="Primary navigation"><div class="brand-mark" aria-hidden="true"><span>MA</span></div><div class="brand-copy"><strong>Model Arena</strong><small>CONFORMANCE</small></div><nav class="nav-list"><button class="nav-item active" data-view="overview"><span class="nav-icon" aria-hidden="true">◈</span>Overview</button><button class="nav-item" data-view="conformance"><span class="nav-icon" aria-hidden="true">⌗</span>Conformance</button><button class="nav-item" data-view="arena"><span class="nav-icon" aria-hidden="true">⇄</span>Arena</button><button class="nav-item" data-view="reports"><span class="nav-icon" aria-hidden="true">▤</span>Reports</button></nav><div class="rail-footer"><span class="status-dot pass"></span><span>Local prototype</span><span class="mono">v0.1</span></div></aside><main class="main-content"><header class="topbar"><div><span class="eyebrow">EVIDENCE WORKSPACE</span><h1 id="view-title">Overview</h1></div><div class="topbar-actions"><span class="env-pill"><span class="status-dot pass"></span>Offline fixture</span><button class="icon-button" id="open-drawer" aria-label="Open evidence drawer" title="Open evidence drawer">≡</button></div></header><div id="view-root" tabindex="-1"></div></main></div>
+  <aside class="evidence-drawer" id="evidence-drawer" aria-label="Evidence drawer" aria-hidden="true"><div class="drawer-head"><div><span class="eyebrow">SELECTED EVIDENCE</span><h2 id="drawer-title">Task evidence</h2></div><button class="icon-button" id="close-drawer" aria-label="Close evidence drawer">×</button></div><div id="drawer-content"></div></aside><div class="drawer-backdrop" id="drawer-backdrop" hidden></div><script type="module" src="app.js"></script>
+</body>
+</html>
