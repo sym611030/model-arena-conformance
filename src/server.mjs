@@ -46,6 +46,8 @@ function verify(value, secret) {
 
 export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const adminToken = config.adminToken || process.env.ARENA_ADMIN_TOKEN;
+  const corsOrigins = String(config.corsOrigin || process.env.ARENA_CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean);
+  const corsOriginAllowed = origin => Boolean(origin) && (corsOrigins.includes('*') || corsOrigins.includes(origin));
   const embedSecret = config.embedSecret || process.env.ARENA_EMBED_SECRET || crypto.randomBytes(32).toString('hex');
   const serviceRunner = runner || (store ? createRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
   const conformanceRunner = config.conformanceRunner || (store ? createConformanceRunner({ store, providerFactory: config.providerFactory, grader: config.grader }) : null);
@@ -172,8 +174,8 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
     res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('content-security-policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' https:");
     const requestEmbed = authPayload(req);
-    if (requestEmbed?.origin && originMatches(req, requestEmbed)) {
-      res.setHeader('access-control-allow-origin', req.headers.origin || requestEmbed.origin);
+    if ((requestEmbed?.origin && originMatches(req, requestEmbed)) || corsOriginAllowed(req.headers.origin)) {
+      res.setHeader('access-control-allow-origin', req.headers.origin || requestEmbed?.origin);
       res.setHeader('vary', 'Origin');
     }
     if (req.method === 'OPTIONS') {
@@ -182,10 +184,10 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
       // without weakening the protected route.
       const requestOrigin = req.headers.origin;
       if (!requestOrigin) return json(res, 403, { error: 'origin_not_allowed' });
-      if (requestEmbed && !originMatches(req, requestEmbed)) return json(res, 403, { error: 'origin_not_allowed' });
+      if ((!requestEmbed || !originMatches(req, requestEmbed)) && !corsOriginAllowed(requestOrigin)) return json(res, 403, { error: 'origin_not_allowed' });
       res.setHeader('access-control-allow-origin', requestOrigin);
       res.setHeader('vary', 'Origin');
-      res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Authorization, Content-Type, Idempotency-Key', 'access-control-max-age': '300' });
+      res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Authorization, Content-Type, Idempotency-Key, X-Tenant-Id, X-Tenant', 'access-control-max-age': '300' });
       return res.end();
     }
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
