@@ -17,3 +17,11 @@ The browser console showed only an initial favicon 404 during the first run. The
 
 ## Commit
 Commit message: `feat: add conformance console prototype`
+
+## Fix round 1 verification
+
+Added complete `en` and `zh-CN` locale dictionaries in `prototype/data.js`, an accessible top-bar language toggle, SVG-native navigation, drawer, and protocol check icons, keyboard-operable evidence rows with focus return after drawer close, and stateful report tabs for protocol evidence, service behavior, and slice results. Language switching preserves view, protocol filter, drawer state, A/B swap, vote, report status, and report tab state.
+
+Browser verification command sequence used `python -m http.server 4173 --directory prototype` and Playwright CLI at `http://127.0.0.1:4173`. Verified bilingual Overview, Conformance navigation and compatibility toggle, Arena navigation and evidence drawer open/close, Reports navigation and Service behavior tab content. Evidence rows expose `tabindex=0`, `role=button`, Enter/Space handlers, and the drawer moves focus to its close control and restores the triggering row on close. Screenshots saved to `F:\CodexArtifacts\outputs\llm-arena\prototype-overview-en.png` and `F:\CodexArtifacts\outputs\llm-arena\prototype-overview-zh.png`.
+
+`node --check prototype/app.js`, `node --check prototype/data.js`, `npm test`, and `git diff --check` were run before commit.
