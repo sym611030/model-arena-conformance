@@ -42,3 +42,5 @@ The v0.1 package acceptance checklist is recorded in the implementation ledger a
 ## Credentials and configuration
 
 Provider credentials remain server-side. Use environment variables or a deployment-specific configuration file based on `arena.config.example.json`. Do not place API keys, tokens, or other secrets in static assets, documentation, or commits.
+
+- [Conformance API v0.2](docs/conformance-api.md)
