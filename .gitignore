@@ -2,6 +2,7 @@
 *.sqlite-shm
 *.sqlite-wal
 arena-store.json
+arena.config.json
 *.tmp
 datasets/
 .superpowers/sdd/

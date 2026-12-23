@@ -43,4 +43,6 @@ The v0.1 package acceptance checklist is recorded in the implementation ledger a
 
 Provider credentials remain server-side. Use environment variables or a deployment-specific configuration file based on `arena.config.example.json`. Do not place API keys, tokens, or other secrets in static assets, documentation, or commits.
 
+For a repeatable local setup, copy `arena.config.example.json` to `arena.config.json`. The server loads that file automatically when started from the repository root. Set `apiKeyEnv` on a provider to reference its server-side API key, and set `adminTokenEnv` for the admin API token. Environment variables such as `ARENA_PORT`, `ARENA_CORS_ORIGIN`, `ARENA_ADMIN_TOKEN`, and `ARENA_DEFAULT_TENANT` override the file. The browser only receives sanitized provider metadata.
+
 - [Conformance API v0.2](docs/conformance-api.md)

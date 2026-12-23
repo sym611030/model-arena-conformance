@@ -11,6 +11,7 @@ import { createProviderRegistry } from './provider-registry.mjs';
 import { createBenchmarkRegistry } from './benchmark-registry.mjs';
 import { createConformanceRunner } from './conformance-runner.mjs';
 import { summarizePairedComparison } from './conformance-stats.mjs';
+import { loadRuntimeConfig } from './runtime-config.mjs';
 
 const json = (res, status, body, headers = {}) => { const data = JSON.stringify(body); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(data), ...headers }); res.end(data); };
 const readBody = (req, maxBytes = 5 * 1024 * 1024) => new Promise((resolve, reject) => {
@@ -87,9 +88,9 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const requireAdmin = req => Boolean(adminContext(req));
   const requestTenant = (req, body = {}) => {
     const context = adminContext(req);
-    return String(body.tenantId || body.tenant_id || req.headers['x-tenant-id'] || req.headers['x-tenant'] || context?.tenantId || 'default');
+    return String(body.tenantId || body.tenant_id || req.headers['x-tenant-id'] || req.headers['x-tenant'] || context?.tenantId || config.defaultTenantId || 'default');
   };
-  const tenantMatches = (value, tenantId) => !value || String(value.tenantId || value.tenant_id || value.metadata?.tenantId || value.metadata?.tenant_id || 'default') === tenantId;
+  const tenantMatches = (value, tenantId) => !value || String(value.tenantId || value.tenant_id || value.metadata?.tenantId || value.metadata?.tenant_id || config.defaultTenantId || 'default') === tenantId;
   const listCollection = async (name, fallback = []) => {
     if (typeof store?.[name] === 'function') return (await store[name]()) || [];
     const state = store?.exportState?.();
@@ -391,7 +392,9 @@ export function startServer(options = {}) { const server = createServer(options)
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const defaultStorePath = String(process.env.ARENA_STORE_JSON || '').toLowerCase() === 'true' ? './arena-store.json' : './arena-store.sqlite';
-  const filePath = process.env.ARENA_STORE_PATH || process.env.ARENA_STORE_FILE || defaultStorePath;
-  openStore({ filePath }).then(store => startServer({ store })).then(({ port }) => console.log(`LLM Arena listening on ${port}`));
+  loadRuntimeConfig().then(config => {
+    const filePath = process.env.ARENA_STORE_PATH || process.env.ARENA_STORE_FILE || config.storePath || defaultStorePath;
+    return openStore({ filePath }).then(store => startServer({ store, config, port: config.port }));
+  }).then(({ port }) => console.log(`LLM Arena listening on ${port}`)).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 

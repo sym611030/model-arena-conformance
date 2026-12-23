@@ -1,5 +1,9 @@
 {
   "port": 3000,
+  "defaultTenantId": "default",
+  "adminTokenEnv": "ARENA_ADMIN_TOKEN",
+  "corsOrigin": "http://127.0.0.1:4174",
+  "storePath": "./arena-store.sqlite",
   "publicOrigin": "http://localhost:3000",
   "embedTokenTtlSeconds": 300,
   "suite": "fixtures/benchmark-smoke.json",
