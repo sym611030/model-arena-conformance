@@ -1,4 +1,6 @@
 /** Browser-only LLM Arena client. It never persists or renders the embed token. */
+export const CONFORMANCE_PREVIEW_PATH = './conformance-preview.html';
+
 const DEFAULT_BASE = (() => {
   if (typeof document === 'undefined') return '';
   const root = document.querySelector('[data-arena-root]');
@@ -118,5 +120,5 @@ export function mountArena(root = document.querySelector('[data-arena-root]'), e
 
 if (typeof document !== 'undefined') {
   const root = document.querySelector('[data-arena-root]');
-  if (root) { const env = { base: root.dataset.apiBase || '', token: getEmbedToken() }; mountArena(root, env); fetchArena('/api/catalog', {}, env).then(data => { const models = data.models || data.catalog || data; const stat = root.querySelector('[data-stat="models"]'); if (stat && Array.isArray(models)) stat.textContent = models.length; const version = root.querySelector('[data-suite-version]'); if (version) version.textContent = data.suite_version || data.version || ''; }).catch(() => {}); }
+  if (root) { const previewLink = root.querySelector('[data-conformance-preview]'); if (previewLink) previewLink.href = CONFORMANCE_PREVIEW_PATH; const env = { base: root.dataset.apiBase || '', token: getEmbedToken() }; mountArena(root, env); fetchArena('/api/catalog', {}, env).then(data => { const models = data.models || data.catalog || data; const stat = root.querySelector('[data-stat="models"]'); if (stat && Array.isArray(models)) stat.textContent = models.length; const version = root.querySelector('[data-suite-version]'); if (version) version.textContent = data.suite_version || data.version || ''; }).catch(() => {}); }
 }
