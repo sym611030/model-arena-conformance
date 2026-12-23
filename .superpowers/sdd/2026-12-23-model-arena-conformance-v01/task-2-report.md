@@ -25,3 +25,9 @@ Added complete `en` and `zh-CN` locale dictionaries in `prototype/data.js`, an a
 Browser verification command sequence used `python -m http.server 4173 --directory prototype` and Playwright CLI at `http://127.0.0.1:4173`. Verified bilingual Overview, Conformance navigation and compatibility toggle, Arena navigation and evidence drawer open/close, Reports navigation and Service behavior tab content. Evidence rows expose `tabindex=0`, `role=button`, Enter/Space handlers, and the drawer moves focus to its close control and restores the triggering row on close. Screenshots saved to `F:\CodexArtifacts\outputs\llm-arena\prototype-overview-en.png` and `F:\CodexArtifacts\outputs\llm-arena\prototype-overview-zh.png`.
 
 `node --check prototype/app.js`, `node --check prototype/data.js`, `npm test`, and `git diff --check` were run before commit.
+
+## Fix round 2 verification
+
+Added a localized Reports provenance tab with benchmark source, dataset hash, protocol hash, provider deployment, and grader/judge versions in both locales. Report tabs now use tab controls with visible selected content. Remaining report stat labels, provider headers, answer headings, slice content, and language-toggle labels are localized. Drawer content is rebuilt in the active locale when switching language while open.
+
+Re-ran `node --check prototype/app.js`, `node --check prototype/data.js`, `npm test -- --test-reporter=dot` (42 passing), and `git diff --check`. Browser smoke covered all four views, protocol filter, evidence drawer open and close, report tab interaction, and bilingual Overview screenshots.
