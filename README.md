@@ -45,4 +45,6 @@ Provider credentials remain server-side. Use environment variables or a deployme
 
 For a repeatable local setup, copy `arena.config.example.json` to `arena.config.json`. The server loads that file automatically when started from the repository root. Set `apiKeyEnv` on a provider to reference its server-side API key, and set `adminTokenEnv` for the admin API token. Environment variables such as `ARENA_PORT`, `ARENA_CORS_ORIGIN`, `ARENA_ADMIN_TOKEN`, and `ARENA_DEFAULT_TENANT` override the file. The browser only receives sanitized provider metadata.
 
+Providers registered from the console are persisted in the configured Arena store. Use `secretRef` or `apiKeyEnv` for credentials so restarts can restore a provider without storing a raw key.
+
 - [Conformance API v0.2](docs/conformance-api.md)

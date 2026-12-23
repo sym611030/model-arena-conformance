@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadRuntimeConfig } from '../src/runtime-config.mjs';
 import { createServer } from '../src/server.mjs';
+import { ArenaStore } from '../src/store.mjs';
 
 const scratch = path.join('F:', 'CodexArtifacts', 'work', 'llm-arena', '.runtime-config-test');
 
@@ -40,4 +41,26 @@ test('server uses configured default tenant when the browser omits a tenant head
   assert.equal(response.status, 200);
   assert.equal(payload.tenantId, 'workspace-a');
   assert.equal(payload.providers[0].id, 'vendor');
+});
+
+test('registered providers survive a server restart through the store', async t => {
+  await mkdir(scratch, { recursive: true });
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const filePath = path.join(scratch, 'providers.json');
+  const store = await new ArenaStore({ filePath }).init();
+  const config = { adminToken: 'provider-persist-token', defaultTenantId: 'workspace-a' };
+  const first = createServer({ store, config });
+  await new Promise(resolve => first.listen(0, resolve));
+  const base = `http://127.0.0.1:${first.address().port}`;
+  const headers = { authorization: 'Bearer provider-persist-token', 'x-tenant-id': 'workspace-a', 'content-type': 'application/json' };
+  let response = await fetch(`${base}/api/admin/providers`, { method: 'POST', headers, body: JSON.stringify({ id: 'persisted', name: 'Persisted provider', baseUrl: 'https://example.invalid/v1', model: 'model-a', secretRef: { type: 'env', name: 'PERSISTED_KEY' } }) });
+  assert.equal(response.status, 201);
+  await new Promise(resolve => first.close(resolve));
+  const second = createServer({ store, config });
+  await new Promise(resolve => second.listen(0, resolve));
+  response = await fetch(`http://127.0.0.1:${second.address().port}/api/admin/providers`, { headers });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.providers.find(item => item.id === 'persisted').model, 'model-a');
+  await new Promise(resolve => second.close(resolve));
 });

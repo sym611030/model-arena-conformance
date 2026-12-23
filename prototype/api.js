@@ -5,9 +5,11 @@
 export function readApiConfig(locationLike = globalThis.location) {
   const search = locationLike?.search || '';
   const params = new URLSearchParams(search);
-  const base = params.get('api_base') || params.get('apiBase') || '';
+  const explicitBase = params.get('api_base') || params.get('apiBase') || '';
+  const sameOrigin = /^https?:$/i.test(locationLike?.protocol || '') ? locationLike.origin : '';
+  const base = explicitBase || sameOrigin || '';
   const token = params.get('admin_token') || params.get('adminToken') || '';
-  const tenant = params.get('tenant_id') || params.get('tenant') || '';
+  const tenant = params.get('tenant_id') || params.get('tenant') || 'default';
   const officialProviderId = params.get('official_provider_id') || params.get('officialProviderId') || '';
   const vendorProviderId = params.get('vendor_provider_id') || params.get('vendorProviderId') || '';
   if ((base || token || tenant || officialProviderId || vendorProviderId) && locationLike?.history?.replaceState) {
@@ -16,7 +18,7 @@ export function readApiConfig(locationLike = globalThis.location) {
       .forEach(key => clean.searchParams.delete(key));
     locationLike.history.replaceState(null, '', `${clean.pathname}${clean.search}${clean.hash}`);
   }
-  return { enabled: Boolean(base), base, token, tenant, officialProviderId, vendorProviderId };
+  return { enabled: Boolean(explicitBase || (sameOrigin && token)), base, token, tenant, officialProviderId, vendorProviderId, sameOrigin: !explicitBase && Boolean(sameOrigin) };
 }
 
 function endpoint(base, path, tenant) {

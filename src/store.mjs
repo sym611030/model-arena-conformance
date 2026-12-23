@@ -14,7 +14,7 @@ import { updateEloRatings, aggregateEfficiency, bootstrapConfidenceInterval } fr
 
 const EMPTY = {
   schemaVersion: 1, modelSnapshots: [], runs: [], tasks: [], results: [], votes: [],
-  canonicalModels: [], providerDeployments: [], officialBaselines: [], evaluationProtocols: [],
+  canonicalModels: [], providerDeployments: [], officialBaselines: [], evaluationProtocols: [], providers: [],
   evaluationPlans: [], pairedRuns: [], comparisonReports: []
 };
 const clone = (value) => structuredClone(value);
@@ -231,6 +231,23 @@ export class ArenaStore {
   listReports(filter = {}) { return this.listComparisonReports(filter); }
 
   exportState() { return clone(this.state); }
+  async saveProviderConfig(input) {
+    if (!input?.id || !input?.tenantId || !input?.baseUrl) throw new TypeError('provider config requires id, tenantId and baseUrl');
+    const value = clone(input);
+    const list = this.state.providers || (this.state.providers = []);
+    const index = list.findIndex(item => item.tenantId === value.tenantId && item.id === value.id);
+    if (index >= 0) list[index] = value; else list.push(value);
+    await this._flush();
+    return clone(value);
+  }
+  listProviderConfigs(filter = {}) { return clone((this.state.providers || []).filter(item => Object.entries(filter).every(([key, value]) => item[key] === value))); }
+  async removeProviderConfig(tenantId, id) {
+    const list = this.state.providers || [];
+    const before = list.length;
+    this.state.providers = list.filter(item => !(item.tenantId === tenantId && item.id === id));
+    if (this.state.providers.length !== before) await this._flush();
+    return this.state.providers.length !== before;
+  }
 }
 
 import { createRequire } from 'node:module';

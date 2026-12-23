@@ -59,7 +59,17 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   // inject a durable store without changing the HTTP contract.
   const adminState = { feedbackPreferences: [], feedbackReviews: [], publications: [] };
   let storeReady;
+  let providersReady;
   const ensureStore = async () => { if (!store?.init) return; storeReady ||= store.init(); await storeReady; };
+  const ensureProviders = async () => {
+    if (!store?.listProviderConfigs) return;
+    providersReady ||= (async () => {
+      for (const provider of await store.listProviderConfigs()) {
+        if (provider?.baseUrl && provider?.id && provider?.tenantId) providerRegistry.register(provider);
+      }
+    })();
+    await providersReady;
+  };
   const maxBodyBytes = Number(config.maxBodyBytes || process.env.ARENA_MAX_BODY_BYTES || 5 * 1024 * 1024);
   const adminContext = req => {
     const auth = req.headers.authorization || '';
@@ -194,6 +204,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     try {
       await ensureStore();
+      await ensureProviders();
       if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'llm-arena' });
       if (req.method === 'GET' && await serveAsset(url.pathname, res)) return;
       if (req.method === 'GET' && url.pathname === '/api/catalog') {
@@ -218,6 +229,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
         }
         if (req.method === 'POST' && url.pathname === '/api/admin/providers') {
           const provider = providerRegistry.register({ ...body, tenantId, tenant: undefined });
+          await store?.saveProviderConfig?.(provider);
           return json(res, 201, { tenantId, provider });
         }
         const providerPreflight = url.pathname.match(/^\/api\/admin\/providers\/([^/]+)\/preflight$/);
