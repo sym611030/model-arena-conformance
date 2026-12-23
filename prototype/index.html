@@ -4,7 +4,56 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Static conformance-first model arena evidence workspace"><link rel="icon" href="data:,"><title>Model Arena · Conformance Console</title><link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell"><aside class="rail" aria-label="Primary navigation"><div class="brand-mark" aria-hidden="true"><span>MA</span></div><div class="brand-copy"><strong>Model Arena</strong><small>CONFORMANCE</small></div><nav class="nav-list"><button class="nav-item active" data-view="overview"><span class="nav-icon"> </span><span class="nav-label">Overview</span></button><button class="nav-item" data-view="conformance"><span class="nav-icon"> </span><span class="nav-label">Conformance</span></button><button class="nav-item" data-view="arena"><span class="nav-icon"> </span><span class="nav-label">Arena</span></button><button class="nav-item" data-view="reports"><span class="nav-icon"> </span><span class="nav-label">Reports</span></button></nav><div class="rail-footer"><span class="status-dot pass"></span><span class="rail-status">Local prototype</span><span class="mono">v0.1</span></div></aside><main class="main-content"><header class="topbar"><div><span class="eyebrow eyebrow-bar">EVIDENCE WORKSPACE</span><h1 id="view-title">Overview</h1></div><div class="topbar-actions"><button class="control-button" id="lang-toggle" aria-label="Switch language">中文</button><span class="env-pill"><span class="status-dot pass"></span><span class="env-label">Offline fixture</span></span><button class="icon-button" id="open-drawer" aria-label="Open evidence drawer" title="Open evidence drawer"></button></div></header><div id="view-root" tabindex="-1"></div></main></div>
-  <aside class="evidence-drawer" id="evidence-drawer" aria-label="Evidence drawer" aria-hidden="true"><div class="drawer-head"><div><span class="eyebrow">SELECTED EVIDENCE</span><h2 id="drawer-title">Task evidence</h2></div><button class="icon-button" id="close-drawer" aria-label="Close evidence drawer"></button></div><div id="drawer-content"></div></aside><div class="drawer-backdrop" id="drawer-backdrop" hidden></div><script type="module" src="app.js"></script>
+  <div class="app-shell">
+    <aside class="rail" aria-label="Primary navigation">
+      <div class="brand-mark" aria-hidden="true"><span>MA</span></div>
+      <div class="brand-copy"><strong>Model Arena</strong><small>CONFORMANCE</small></div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon"></span><span class="nav-label">Overview</span></button>
+        <button class="nav-item" data-view="conformance"><span class="nav-icon"></span><span class="nav-label">Conformance</span></button>
+        <button class="nav-item" data-view="arena"><span class="nav-icon"></span><span class="nav-label">Arena</span></button>
+        <button class="nav-item" data-view="reports"><span class="nav-icon"></span><span class="nav-label">Reports</span></button>
+      </nav>
+      <div class="rail-footer"><span class="status-dot pass"></span><span class="rail-status">Local prototype</span><span class="mono">v0.1</span></div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><span class="eyebrow eyebrow-bar">EVIDENCE WORKSPACE</span><h1 id="view-title">Overview</h1></div>
+        <div class="topbar-actions">
+          <button class="control-button" id="api-settings" aria-haspopup="dialog">Connect API</button>
+          <button class="control-button" id="lang-toggle" aria-label="Switch language">中文</button>
+          <span class="env-pill"><span class="status-dot pass"></span><span class="env-label">Offline fixture</span></span>
+          <button class="icon-button" id="open-drawer" aria-label="Open evidence drawer" title="Open evidence drawer"></button>
+        </div>
+      </header>
+      <div id="view-root" tabindex="-1"></div>
+    </main>
+  </div>
+  <div id="api-modal" class="api-modal" hidden role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="api-modal-card">
+      <div class="section-head">
+        <div><h2 id="api-modal-title">API settings</h2><p class="panel-sub" id="api-modal-subtitle"></p></div>
+        <button class="icon-button" id="api-modal-close" aria-label="Close"></button>
+      </div>
+      <form id="api-settings-form">
+        <label><span id="api-base-label">API base URL</span><input name="base" type="url" required autocomplete="off"></label>
+        <label><span id="api-token-label">Admin token</span><input name="token" type="password" autocomplete="off"></label>
+        <label><span id="api-tenant-label">Tenant ID</span><input name="tenant" required autocomplete="off"></label>
+        <p class="panel-sub" id="api-token-hint"></p>
+        <div class="control-row">
+          <button type="button" class="control-button" id="api-disconnect"></button>
+          <button type="button" class="control-button" id="api-modal-cancel"></button>
+          <button type="submit" class="control-button selected" id="api-connect"></button>
+        </div>
+        <p class="api-error" id="api-settings-error" role="alert" hidden></p>
+      </form>
+    </div>
+  </div>
+  <aside class="evidence-drawer" id="evidence-drawer" aria-label="Evidence drawer" aria-hidden="true">
+    <div class="drawer-head"><div><span class="eyebrow">SELECTED EVIDENCE</span><h2 id="drawer-title">Task evidence</h2></div><button class="icon-button" id="close-drawer" aria-label="Close evidence drawer"></button></div>
+    <div id="drawer-content"></div>
+  </aside>
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

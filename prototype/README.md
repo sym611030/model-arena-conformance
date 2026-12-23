@@ -6,7 +6,7 @@ This static surface demonstrates the v0.1 evidence workspace and can connect to 
 
 From the repository root, run `npx serve prototype` or `python -m http.server 4173 --directory prototype`, then open the printed local URL. A static server is required because the app uses ES modules.
 
-The fixture includes one canonical model with official and vendor deployments, a matching protocol, six evidence rows, four metric cards, and a warning report with a negative vendor delta. Navigation, protocol filtering, evidence drawer, blind answer swapping, local voting, and report status are browser-local state.
+The fixture includes one canonical model with official and vendor deployments, a matching protocol, six evidence rows, four metric cards, and a warning report with a negative vendor delta. The Conformance view is a three-step business-user flow. Choose an official reference, choose a vendor deployment, then launch either the local sample run or a live paired evaluation after connecting the API. Technical Provider IDs and manifest fields stay inside Advanced settings. Navigation, evidence drawer, bilingual toggle, and the local sample run are browser-local state.
 
 ## API mode
 
@@ -16,4 +16,4 @@ Open the prototype with temporary query parameters to enable API mode.
 http://127.0.0.1:4173/?api_base=http%3A%2F%2F127.0.0.1%3A3000&admin_token=<token>&tenant_id=default
 ```
 
-The page removes these parameters from the address bar with `history.replaceState`, keeps the token in memory, and sends it through the Authorization header. The Conformance view then shows a form for official and vendor Provider IDs, starts a paired run, polls its status, and uses the returned comparison in Reports.
+The page removes these parameters from the address bar with `history.replaceState`, keeps the token in memory, and sends it through the Authorization header. The Connect API dialog provides the same setup without putting credentials in the URL. The Conformance view loads registered providers, keeps Provider IDs and manifest fields under Advanced settings, supports provider registration for administrators, starts a paired run, polls its status, and uses returned evidence rows in the workspace.

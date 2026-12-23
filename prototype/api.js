@@ -46,6 +46,14 @@ export function createConformanceApi({ base, token, tenant = '', fetchImpl = glo
     return payload;
   };
   return {
+    listProviders() { return request('/api/admin/providers'); },
+    registerProvider(provider) { return request('/api/admin/providers', { method: 'POST', body: JSON.stringify(provider) }); },
+    preflightProvider(id, options = {}) {
+      return request(`/api/admin/providers/${encodeURIComponent(id)}/preflight`, {
+        method: 'POST',
+        body: JSON.stringify({ model: options.model, checkChat: options.checkChat !== false })
+      });
+    },
     start(spec) { return request('/api/admin/conformance', { method: 'POST', body: JSON.stringify(spec) }); },
     get(id) { return request(`/api/admin/conformance/${encodeURIComponent(id)}`); }
   };
