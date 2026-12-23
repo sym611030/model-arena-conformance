@@ -26,6 +26,9 @@ test('server serves health, catalog, leaderboard and index routes', async () => 
   assert.equal((await fetch(`${base}/api/catalog`)).status, 200);
   assert.equal((await fetch(`${base}/api/leaderboards`)).status, 200);
   assert.equal((await fetch(`${base}/index.html`)).status, 200);
+  const preview = await fetch(`${base}/conformance-preview.html`);
+  assert.equal(preview.status, 200);
+  assert.match(await preview.text(), /href="\.\.\/prototype\/index\.html"/);
   await new Promise(resolve => server.close(resolve));
 });
 

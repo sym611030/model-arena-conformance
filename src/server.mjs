@@ -119,7 +119,7 @@ export function createServer({ store, runner, config = {}, fetchImpl } = {}) {
   const canRead = req => requireAdmin(req) || hasEmbedScope(req, 'read');
   const canVote = req => requireAdmin(req) || hasEmbedScope(req, 'vote') || hasEmbedScope(req, 'write');
   const publicDir = path.resolve(config.publicDir || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public'));
-  const assets = new Map([['/','index.html'], ['/index.html','index.html'], ['/arena.js','arena.js'], ['/arena.css','arena.css'], ['/admin','admin.html'], ['/admin.html','admin.html'], ['/admin.js','admin.js'], ['/admin.css','admin.css']]);
+  const assets = new Map([['/','index.html'], ['/index.html','index.html'], ['/arena.js','arena.js'], ['/arena.css','arena.css'], ['/conformance-preview.html','conformance-preview.html'], ['/admin','admin.html'], ['/admin.html','admin.html'], ['/admin.js','admin.js'], ['/admin.css','admin.css']]);
   const serveAsset = async (pathname, res) => {
     const relative = assets.get(pathname);
     if (!relative) return false;
